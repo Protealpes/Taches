@@ -25,12 +25,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Vérification du secret
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::Le secret VPS_SSH_KEY est vide ou absent (Settings > Secrets and variables > Actions > Repository secrets)"; exit 1; fi
+          echo "Secret présent ($(printf '%s' "$KEY" | wc -l) lignes)"
+
       - name: Clé SSH
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          ssh-keygen -y -f ~/.ssh/id_ed25519 > /dev/null || { echo "::error::Le contenu du secret n'est pas une clé privée SSH valide"; exit 1; }
+
+      - name: Connexion au VPS
+        run: |
+          for i in 1 2 3; do ssh-keyscan -T 15 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ] && break; sleep 5; done
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::Port SSH du VPS injoignable depuis GitHub (pare-feu ?)"; exit 1; }
+          ssh -o BatchMode=yes "$VPS_USER@$VPS_HOST" true || { echo "::error::Clé refusée par le VPS"; exit 1; }
 
       - name: Inspection du serveur
         if: github.event.inputs.mode == 'inspect'
