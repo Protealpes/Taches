@@ -16,8 +16,8 @@ concurrency: deploy
 env:
   VPS_HOST: 2.25.13.104
   VPS_USER: root
-  DOMAIN: tache.protealpes.info
-  WEB_ROOT: /var/www/tache.protealpes.info
+  DOMAIN: taches.protealpes.info
+  WEB_ROOT: /var/www/taches.protealpes.info
 
 jobs:
   deploy:
