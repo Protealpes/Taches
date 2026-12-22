@@ -43,8 +43,9 @@ function positionBetween(before?: Task, after?: Task) {
   return (before.position + after.position) / 2
 }
 
-function Column({ status, children, count, onAdd }: { status: (typeof STATUSES)[number]; children: React.ReactNode; count: number; onAdd: () => void }) {
+function Column({ status, children, count, onAdd, target, dragging }: { status: (typeof STATUSES)[number]; children: React.ReactNode; count: number; onAdd: () => void; target: boolean; dragging: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${status.id}`, data: { status: status.id } })
+  const active = target || isOver
   return (
     <section className="flex w-[290px] shrink-0 flex-col">
       <header className="mb-2.5 flex items-center gap-2 px-1">
@@ -57,7 +58,13 @@ function Column({ status, children, count, onAdd }: { status: (typeof STATUSES)[
       </header>
       <div
         ref={setNodeRef}
-        className={`flex min-h-32 flex-1 flex-col gap-2 rounded-xl p-1.5 transition ${isOver ? 'bg-zinc-200/60 dark:bg-zinc-800/60' : 'bg-zinc-100/70 dark:bg-zinc-900/50'}`}
+        className={`flex min-h-32 flex-1 flex-col gap-2 rounded-xl border-2 p-1.5 transition ${
+          active
+            ? 'border-dashed border-zinc-400 bg-zinc-200/70 dark:border-zinc-500 dark:bg-zinc-800/70'
+            : dragging
+              ? 'border-dashed border-zinc-200 bg-zinc-100/40 dark:border-zinc-800 dark:bg-zinc-900/30'
+              : 'border-transparent bg-zinc-100/70 dark:bg-zinc-900/50'
+        }`}
       >
         {children}
       </div>
@@ -233,7 +240,7 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
           {STATUSES.map((s) => {
             const list = display.get(s.id) ?? []
             return (
-              <Column key={s.id} status={s} count={list.length} onAdd={() => onAdd(s.id)}>
+              <Column key={s.id} status={s} count={list.length} onAdd={() => onAdd(s.id)} dragging={!!activeId} target={!!activeId && !!order && containerOf(activeId, order) === s.id}>
                 <SortableContext items={list.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                   {renderColumn(s.id)}
                 </SortableContext>

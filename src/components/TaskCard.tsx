@@ -64,15 +64,23 @@ export function SortableTaskCard({ task, onOpen, onTrash, onHover }: { task: Tas
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1 }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
       className="group/card relative"
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
     >
-      <TaskCardView task={task} onOpen={onOpen} />
-      {onTrash && (
+      {isDragging ? (
+        <div className="rounded-lg border-2 border-dashed border-zinc-400 bg-white/60 dark:border-zinc-500 dark:bg-zinc-900/40">
+          <div className="invisible">
+            <TaskCardView task={task} />
+          </div>
+        </div>
+      ) : (
+        <TaskCardView task={task} onOpen={onOpen} />
+      )}
+      {onTrash && !isDragging && (
         <button
           type="button"
           title="Mettre à la corbeille (touche Suppr)"
