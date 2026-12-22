@@ -1,5 +1,6 @@
 // Gabarit commun à tous les emails de l'outil (tableaux + styles en ligne, pour les messageries).
-export const APP_URL = 'https://tache.protealpes.info'
+export const APP_URL = 'https://taches.protealpes.info'
+const LOGO_URL = 'https://fciapjipqccofznzspnk.supabase.co/functions/v1/send-emails/logo.png'
 
 export interface Change {
   field: 'status' | 'waiting_on' | 'assignee' | 'due_date' | 'urgent' | 'category' | 'title' | 'description'
@@ -172,7 +173,7 @@ export function render(e: Email) {
 ${table(
   `<tr><td class="out" align="center" style="padding:40px 24px 44px;background:#fafafa;${FONT}">${table(
     `<tr><td style="padding:0 4px 20px">${table(
-      `<tr><td><img src="${APP_URL}/email-logo.png" width="28" height="28" alt="" style="display:block;border:0"></td><td style="padding-left:10px;font-size:14px;font-weight:600;color:#18181b">Tâches <span style="font-weight:400;color:#71717a">Protéalpes</span></td></tr>`,
+      `<tr><td><img src="${LOGO_URL}" width="28" height="28" alt="" style="display:block;border:0"></td><td style="padding-left:10px;font-size:14px;font-weight:600;color:#18181b">Tâches <span style="font-weight:400;color:#71717a">Protéalpes</span></td></tr>`,
     )}</td></tr>
 <tr><td class="box" style="padding:36px;background:#ffffff;border:1px solid #e4e4e7;border-radius:14px">
 <h1 style="margin:0 0 10px;font-size:22px;line-height:29px;font-weight:600;letter-spacing:-0.3px;color:#18181b">${esc(c.h1)}</h1>
