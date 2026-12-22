@@ -45,6 +45,7 @@ export interface Task {
   waiting_on_id: string | null
   info_from_id: string | null
   info_from_company: string | null
+  info_question: string | null
   created_by: string | null
   category_id: string | null
   column_id: string | null

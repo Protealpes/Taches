@@ -8,7 +8,7 @@ import { useAuth } from '../lib/auth'
 import { Avatar, UrgentBadge } from './ui'
 import type { Attachment } from '../lib/types'
 import { deleteAttachment, pastedFileName, signedUrls, uploadAttachment } from '../lib/attachments'
-import { CategoryChips, InfoFromPicker, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView } from './Description'
 
 type Entry = { type: 'comment'; at: string; c: Comment } | { type: 'activity'; at: string; a: Activity }
@@ -23,6 +23,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
   const [activity, setActivity] = useState<Activity[]>([])
   const [newComment, setNewComment] = useState('')
   const [askInfo, setAskInfo] = useState(false)
+  const [question, setQuestion] = useState('')
   const [infoDraft, setInfoDraft] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [urls, setUrls] = useState<Record<string, string>>({})
@@ -94,7 +95,13 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
     }
   }, [taskId, onClose])
 
+  useEffect(() => {
+    if (!askInfo) setQuestion(task?.info_question ?? '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id, task?.info_question])
+
   if (!task) return null
+  const questionNeeded = !task.description.trim()
   const canDelete = profile?.role === 'admin' || task.created_by === profile?.id
   const save = (patch: Partial<Task>) => updateTask(task.id, patch)
 
@@ -108,6 +115,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
     }
     if (s === 'besoin_infos' && task!.status !== 'besoin_infos') {
       setInfoDraft({ info_from_id: null, info_from_company: null })
+      setQuestion('')
       setAskInfo(true)
       return
     }
@@ -153,6 +161,8 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
         return `a assigné à ${who(a.to_value)}`
       case 'info_from':
         return `a demandé des infos à ${who(a.to_value)}`
+      case 'info_question':
+        return `a demandé : « ${a.to_value} »`
       case 'info_from_company':
         return `a demandé des infos à ${a.to_value}`
       case 'waiting_on':
@@ -272,28 +282,29 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
                   suggested={suggestedAssignees}
                   tasks={tasks}
                   onChange={(v) => {
-                    if (askInfo) {
-                      setInfoDraft(v)
-                      if (v.info_from_id) {
-                        setAskInfo(false)
-                        save({ status: 'besoin_infos', ...v })
-                      }
-                    } else if (v.info_from_id || v.info_from_company?.trim()) {
-                      save(v)
-                    }
+                    if (askInfo) setInfoDraft(v)
+                    else if (v.info_from_id || v.info_from_company?.trim()) save(v)
                   }}
                 />
-                {askInfo && infoDraft.info_from_company?.trim() && (
+                <InfoQuestion
+                  value={question}
+                  onChange={setQuestion}
+                  required={!task.description.trim()}
+                  onBlur={() => !askInfo && (question.trim() || null) !== task.info_question && (question.trim() || !questionNeeded) && save({ info_question: question.trim() || null })}
+                />
+                {askInfo && (
                   <button
                     type="button"
                     className="btn-primary mt-2 py-1.5 text-xs"
+                    disabled={(!infoDraft.info_from_id && !infoDraft.info_from_company?.trim()) || (questionNeeded && !question.trim())}
                     onClick={() => {
-                      rememberCompany(infoDraft.info_from_company)
+                      const company = infoDraft.info_from_company?.trim() || null
+                      rememberCompany(company)
                       setAskInfo(false)
-                      save({ status: 'besoin_infos', info_from_id: null, info_from_company: infoDraft.info_from_company!.trim() })
+                      save({ status: 'besoin_infos', info_from_id: company ? null : infoDraft.info_from_id, info_from_company: company, info_question: question.trim() || null })
                     }}
                   >
-                    Valider
+                    Passer en « Besoin d’infos »
                   </button>
                 )}
               </div>

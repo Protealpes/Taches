@@ -22,7 +22,7 @@ import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
 import { SortableTaskCard, TaskCardView } from './TaskCard'
 import { Avatar, Modal } from './ui'
-import { InfoFromPicker, PersonPicker, rememberCompany, useSuggestedPeople } from './pickers'
+import { InfoFromPicker, InfoQuestion, PersonPicker, rememberCompany, useSuggestedPeople } from './pickers'
 
 export interface Filters {
   mine: boolean
@@ -103,6 +103,9 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
   const [waitPerson, setWaitPerson] = useState<string | null>(null)
   const [pendingInfo, setPendingInfo] = useState<{ id: string; position: number } | null>(null)
   const [info, setInfo] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
+  const [question, setQuestion] = useState('')
+  const pendingInfoTask = pendingInfo ? tasks.find((t) => t.id === pendingInfo.id) : undefined
+  const questionRequired = !pendingInfoTask?.description.trim()
   const suggestedWaiting = useSuggestedPeople(tasks, profiles, currentUserId, 'waiting_on_id')
   const suggestedPeople = useSuggestedPeople(tasks, profiles, currentUserId, 'assignee_id')
 
@@ -236,6 +239,7 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     }
     if (targetCol.system_status === 'besoin_infos' && task.status !== 'besoin_infos') {
       setInfo({ info_from_id: null, info_from_company: null })
+      setQuestion('')
       setPendingInfo({ id: task.id, position })
       return
     }
@@ -314,19 +318,20 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
           onSubmit={async (e) => {
             e.preventDefault()
             const company = info.info_from_company?.trim() || null
-            if (!pendingInfo || (!info.info_from_id && !company)) return
+            if (!pendingInfo || (!info.info_from_id && !company) || (questionRequired && !question.trim())) return
             rememberCompany(company)
-            await updateTask(pendingInfo.id, { status: 'besoin_infos', info_from_id: info.info_from_id, info_from_company: company, position: pendingInfo.position })
+            await updateTask(pendingInfo.id, { status: 'besoin_infos', info_from_id: info.info_from_id, info_from_company: company, info_question: question.trim() || null, position: pendingInfo.position })
             setPendingInfo(null)
           }}
           className="space-y-4"
         >
           <InfoFromPicker personId={info.info_from_id} company={info.info_from_company} onChange={setInfo} profiles={profiles} suggested={suggestedPeople} tasks={tasks} />
+          <InfoQuestion value={question} onChange={setQuestion} required={questionRequired} />
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-ghost" onClick={() => setPendingInfo(null)}>
               Annuler
             </button>
-            <button className="btn-primary" disabled={!info.info_from_id && !info.info_from_company?.trim()}>
+            <button className="btn-primary" disabled={(!info.info_from_id && !info.info_from_company?.trim()) || (questionRequired && !question.trim())}>
               Valider
             </button>
           </div>

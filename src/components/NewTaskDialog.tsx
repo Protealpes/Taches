@@ -4,7 +4,7 @@ import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
 import { inlineIds, pastedFileName, uploadAttachment } from '../lib/attachments'
 import { Modal } from './ui'
-import { CategoryChips, InfoFromPicker, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView, type FileItem } from './Description'
 
 interface Pending extends FileItem {
@@ -25,6 +25,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
   const [waitingOn, setWaitingOn] = useState<string | null>(null)
   const [info, setInfo] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
   const [due, setDue] = useState('')
+  const [question, setQuestion] = useState('')
   const [files, setFiles] = useState<Pending[]>([])
   const [preview, setPreview] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -44,6 +45,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
       setWaitingOn(null)
       setInfo({ info_from_id: null, info_from_company: null })
       setDue('')
+      setQuestion('')
       setFiles([])
       setPreview(false)
       setError(null)
@@ -58,7 +60,9 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
       ? 'Choisis la personne attendue'
       : status === 'besoin_infos' && !info.info_from_id && !info.info_from_company?.trim()
         ? 'Indique à qui tu demandes l’info'
-        : null
+        : status === 'besoin_infos' && !question.trim() && !description.trim()
+          ? 'Précise la question ou ce qui est demandé'
+          : null
 
   function addFiles(list: File[], inline: boolean) {
     const items = list.map((file) => {
@@ -87,6 +91,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
       waiting_on_id: status === 'en_attente' ? waitingOn : null,
       info_from_id: status === 'besoin_infos' ? info.info_from_id : null,
       info_from_company: status === 'besoin_infos' ? info.info_from_company?.trim() || null : null,
+      info_question: status === 'besoin_infos' ? question.trim() || null : null,
       due_date: due || null,
       position: min - 1024,
     })
@@ -148,6 +153,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
           <div className="rounded-lg bg-violet-50/70 p-3 dark:bg-violet-500/5">
             <span className="label text-violet-700 dark:text-violet-400">Infos demandées à</span>
             <InfoFromPicker personId={info.info_from_id} company={info.info_from_company} onChange={setInfo} profiles={profiles} suggested={suggestedAssignees} tasks={tasks} />
+            <InfoQuestion value={question} onChange={setQuestion} required={!description.trim()} />
           </div>
         )}
 

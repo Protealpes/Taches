@@ -236,3 +236,22 @@ export function InfoFromPicker({
     </div>
   )
 }
+
+/** Question / information demandée pour une tâche en « Besoin d'infos ». */
+export function InfoQuestion({ value, onChange, onBlur, required, autoFocus }: { value: string; onChange: (v: string) => void; onBlur?: () => void; required?: boolean; autoFocus?: boolean }) {
+  return (
+    <div className="mt-3">
+      <span className="label text-violet-700 dark:text-violet-400">Question / ce qui est demandé{required ? '' : ' (facultatif, la description suffit)'}</span>
+      <textarea
+        className="input min-h-16 resize-y py-1.5 text-sm"
+        rows={2}
+        maxLength={2000}
+        autoFocus={autoFocus}
+        placeholder="Ex. : Quel visuel valider pour la newsletter de janvier ?"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+      />
+    </div>
+  )
+}

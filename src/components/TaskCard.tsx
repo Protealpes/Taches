@@ -45,6 +45,9 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
           Infos demandées à {task.info_from_company ?? profileById.get(task.info_from_id!)?.full_name}
         </p>
       )}
+      {task.status === 'besoin_infos' && task.info_question && (
+        <p className="mt-1 line-clamp-2 rounded-md bg-violet-50 px-2 py-1 text-[11px] text-violet-900 italic dark:bg-violet-500/10 dark:text-violet-200">« {task.info_question} »</p>
+      )}
       {(task.due_date || !!commentCount) && (
         <div className="mt-2.5 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
           {task.due_date && (
