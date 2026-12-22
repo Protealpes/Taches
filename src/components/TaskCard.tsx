@@ -1,0 +1,68 @@
+import { useSortable } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { CalendarDays, CheckCircle2, MessageSquare } from 'lucide-react'
+import type { Task } from '../lib/types'
+import { useData } from '../lib/data'
+import { Avatar, CategoryBadge, UrgentBadge } from './ui'
+import { formatDate, isOverdue } from '../lib/constants'
+
+export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: Task; onOpen?: () => void; dragging?: boolean; commentCount?: number }) {
+  const { profileById, categoryById } = useData()
+  const assignee = task.assignee_id ? profileById.get(task.assignee_id) : null
+  const category = task.category_id ? categoryById.get(task.category_id) : null
+  const overdue = isOverdue(task.due_date, task.status)
+  const done = task.status === 'termine'
+
+  return (
+    <div
+      onClick={onOpen}
+      className={`group cursor-pointer rounded-lg border bg-white p-3 text-left transition dark:bg-zinc-900 ${
+        task.urgent && !done ? 'border-red-200 dark:border-red-500/30' : 'border-zinc-200/80 dark:border-zinc-800'
+      } ${dragging ? 'rotate-1 shadow-xl shadow-zinc-950/10' : 'shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-zinc-300 hover:shadow-sm dark:hover:border-zinc-700'}`}
+    >
+      {(task.urgent || category) && (
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          {task.urgent && !done && <UrgentBadge />}
+          <CategoryBadge category={category} />
+        </div>
+      )}
+      <p className={`text-[13px] leading-snug font-medium ${done ? 'text-zinc-400 line-through decoration-zinc-300' : ''}`}>
+        {done && <CheckCircle2 size={13} className="mr-1 -mt-0.5 inline text-emerald-500" />}
+        {task.title}
+      </p>
+      {(assignee || task.due_date || !!commentCount) && (
+        <div className="mt-2.5 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+          {task.due_date && (
+            <span className={`inline-flex items-center gap-1 ${overdue ? 'font-medium text-red-600 dark:text-red-400' : ''}`}>
+              <CalendarDays size={12} />
+              {formatDate(task.due_date)}
+            </span>
+          )}
+          {!!commentCount && (
+            <span className="inline-flex items-center gap-1">
+              <MessageSquare size={12} />
+              {commentCount}
+            </span>
+          )}
+          <span className="ml-auto">
+            <Avatar profile={assignee} />
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function SortableTaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, data: { task } })
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1 }}
+      {...attributes}
+      {...listeners}
+    >
+      <TaskCardView task={task} onOpen={onOpen} />
+    </div>
+  )
+}

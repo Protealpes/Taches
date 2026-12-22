@@ -1,0 +1,39 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './lib/auth'
+import { DataProvider } from './lib/data'
+import { supabase } from './lib/supabase'
+import { Login } from './pages/Login'
+import { BoardPage } from './pages/BoardPage'
+import { AdminPage } from './pages/AdminPage'
+import { Shell } from './components/Shell'
+
+export default function App() {
+  const { session, profile, loading } = useAuth()
+
+  if (loading) return <div className="flex h-screen items-center justify-center text-sm text-zinc-400">Chargement…</div>
+  if (!session) return <Login />
+  if (!profile) return <div className="flex h-screen items-center justify-center text-sm text-zinc-400">Chargement du profil…</div>
+  if (!profile.active)
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-3 text-sm text-zinc-500">
+        <p>Ce compte est désactivé. Contacte un administrateur.</p>
+        <button className="btn-outline" onClick={() => supabase.auth.signOut()}>
+          Se déconnecter
+        </button>
+      </div>
+    )
+
+  return (
+    <BrowserRouter>
+      <DataProvider>
+        <Shell>
+          <Routes>
+            <Route path="/" element={<BoardPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Shell>
+      </DataProvider>
+    </BrowserRouter>
+  )
+}
