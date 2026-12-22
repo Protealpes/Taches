@@ -46,6 +46,7 @@ export function Modal({ open, onClose, title, children, width = 'max-w-md' }: { 
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-zinc-950/30 p-4 pt-[8vh] pb-10 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
+        role="dialog"
         className={`w-full ${width} rounded-xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-950/10 dark:border-zinc-800 dark:bg-zinc-900`}
         onMouseDown={(e) => e.stopPropagation()}
       >

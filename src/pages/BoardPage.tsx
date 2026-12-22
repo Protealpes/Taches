@@ -69,8 +69,22 @@ export function BoardPage() {
         <button className={chip(filters.mine)} onClick={() => setFilters({ ...filters, mine: !filters.mine })}>
           Mes tâches
         </button>
-        <button className={chip(filters.urgent)} onClick={() => setFilters({ ...filters, urgent: !filters.urgent })}>
-          Urgentes
+        <button
+          type="button"
+          role="switch"
+          aria-checked={filters.urgent}
+          onClick={() => setFilters({ ...filters, urgent: !filters.urgent })}
+          className={`inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1.5 text-xs font-medium transition ${
+            filters.urgent
+              ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-400'
+              : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+          }`}
+          title="Afficher uniquement les tâches urgentes"
+        >
+          <span className={`h-4 w-7 rounded-full p-0.5 transition ${filters.urgent ? 'bg-red-500' : 'bg-zinc-200 dark:bg-zinc-700'}`}>
+            <span className={`block size-3 rounded-full bg-white shadow transition ${filters.urgent ? 'translate-x-3' : ''}`} />
+          </span>
+          Urgentes seulement
         </button>
         <select className="input w-auto py-1 text-xs" value={filters.person ?? ''} onChange={(e) => setFilters({ ...filters, person: e.target.value || null })}>
           <option value="">Toutes les personnes</option>
@@ -107,7 +121,7 @@ export function BoardPage() {
         {loading ? (
           <p className="px-6 text-sm text-zinc-500">Chargement…</p>
         ) : (
-          <Board filters={filters} onOpen={setOpenId} onAdd={setNewStatus} currentUserId={profile.id} />
+          <Board filters={filters} onOpen={setOpenId} onAdd={setNewStatus} currentUserId={profile.id} isAdmin={profile.role === 'admin'} panelOpen={!!openId || !!newStatus} />
         )}
       </div>
       <NewTaskDialog open={!!newStatus} onClose={() => setNewStatus(null)} initialStatus={newStatus ?? 'a_faire'} currentUserId={profile.id} />

@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Building2, CalendarDays, CheckCircle2, MessageSquare } from 'lucide-react'
+import { Building2, CalendarDays, CheckCircle2, MessageSquare, Trash2 } from 'lucide-react'
 import type { Task } from '../lib/types'
 import { useData } from '../lib/data'
 import { Avatar, CategoryBadge, UrgentBadge } from './ui'
@@ -59,16 +59,41 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
   )
 }
 
-export function SortableTaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
+export function SortableTaskCard({ task, onOpen, onTrash, onHover }: { task: Task; onOpen: () => void; onTrash?: () => void; onHover?: (h: boolean) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, data: { task } })
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : 1 }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
+      className="group/card relative"
+      onMouseEnter={() => onHover?.(true)}
+      onMouseLeave={() => onHover?.(false)}
     >
-      <TaskCardView task={task} onOpen={onOpen} />
+      {isDragging ? (
+        <div className="rounded-lg border-2 border-dashed border-zinc-400 bg-white/60 dark:border-zinc-500 dark:bg-zinc-900/40">
+          <div className="invisible">
+            <TaskCardView task={task} />
+          </div>
+        </div>
+      ) : (
+        <TaskCardView task={task} onOpen={onOpen} />
+      )}
+      {onTrash && !isDragging && (
+        <button
+          type="button"
+          title="Mettre à la corbeille (touche Suppr)"
+          className="absolute top-2 right-2 rounded-md bg-white/90 p-1 text-zinc-400 opacity-0 shadow-sm ring-1 ring-zinc-200 transition group-hover/card:opacity-100 hover:text-red-600 dark:bg-zinc-900/90 dark:ring-zinc-700"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            onTrash()
+          }}
+        >
+          <Trash2 size={13} />
+        </button>
+      )}
     </div>
   )
 }

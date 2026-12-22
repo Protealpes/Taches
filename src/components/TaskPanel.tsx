@@ -7,14 +7,14 @@ import { useData } from '../lib/data'
 import { useAuth } from '../lib/auth'
 import { Avatar, UrgentBadge } from './ui'
 import type { Attachment } from '../lib/types'
-import { deleteAttachment, deleteTaskFiles, pastedFileName, signedUrls, uploadAttachment } from '../lib/attachments'
+import { deleteAttachment, pastedFileName, signedUrls, uploadAttachment } from '../lib/attachments'
 import { CategoryChips, InfoFromPicker, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView } from './Description'
 
 type Entry = { type: 'comment'; at: string; c: Comment } | { type: 'activity'; at: string; a: Activity }
 
 export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => void }) {
-  const { tasks, profiles, categories, profileById, categoryById, updateTask, deleteTask } = useData()
+  const { tasks, profiles, categories, profileById, categoryById, updateTask, trashTask } = useData()
   const { profile } = useAuth()
   const task = tasks.find((t) => t.id === taskId)
   const [title, setTitle] = useState('')
@@ -78,7 +78,13 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `id=eq.${taskId}` }, load)
       .subscribe()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input,textarea,select')) onClose()
+      const typing = (e.target as HTMLElement).closest('input,textarea,select,[contenteditable]') || document.querySelector('[role=dialog]')
+      if (typing) return
+      if (e.key === 'Escape') onClose()
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault()
+        document.getElementById('trash-task')?.click()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -190,12 +196,11 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
           <div className="ml-auto flex gap-1">
             {canDelete && (
               <button
+                id="trash-task"
                 className="btn-ghost p-1.5 hover:text-red-600"
-                title="Supprimer"
+                title="Mettre à la corbeille (touche Suppr)"
                 onClick={async () => {
-                  if (!confirm('Supprimer définitivement cette tâche ?')) return
-                  await deleteTaskFiles(task.id)
-                  if (await deleteTask(task.id)) onClose()
+                  if (await trashTask(task.id)) onClose()
                 }}
               >
                 <Trash2 size={16} />

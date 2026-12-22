@@ -5,6 +5,7 @@ import { supabase } from './lib/supabase'
 import { Login } from './pages/Login'
 import { BoardPage } from './pages/BoardPage'
 import { AdminPage } from './pages/AdminPage'
+import { TrashPage } from './pages/TrashPage'
 import { Shell } from './components/Shell'
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<BoardPage />} />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/corbeille" element={<TrashPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Shell>
