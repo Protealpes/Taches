@@ -16,7 +16,7 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
   return (
     <div
       onClick={onOpen}
-      className={`group cursor-pointer rounded-lg border bg-white p-3 text-left transition dark:bg-zinc-900 ${
+      className={`group cursor-pointer rounded-lg border p-3 text-left transition ${done ? 'bg-zinc-50 dark:bg-zinc-900/60' : 'bg-white dark:bg-zinc-900'} ${
         task.urgent && !done ? 'border-red-200 dark:border-red-500/30' : 'border-zinc-200/80 dark:border-zinc-800'
       } ${dragging ? 'rotate-1 shadow-xl shadow-zinc-950/10' : 'shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-zinc-300 hover:shadow-sm dark:hover:border-zinc-700'}`}
     >
@@ -26,7 +26,7 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
           <CategoryBadge category={category} />
         </div>
       )}
-      <p className={`text-[13px] leading-snug font-medium ${done ? 'text-zinc-400 line-through decoration-zinc-300' : ''}`}>
+      <p className={`text-[13px] leading-snug font-medium ${done ? 'text-zinc-500 dark:text-zinc-400' : ''}`}>
         {done && <CheckCircle2 size={13} className="mr-1 -mt-0.5 inline text-emerald-500" />}
         {task.title}
       </p>

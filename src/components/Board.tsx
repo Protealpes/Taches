@@ -31,6 +31,8 @@ export interface Filters {
 
 function sortColumn(status: Status, list: Task[], nameOf: (id: string | null) => string) {
   const sorted = list.slice().sort((a, b) => a.position - b.position)
+  // Les tâches urgentes passent toujours en haut ; entre elles, l'ordre reste libre.
+  if (status !== 'termine') sorted.sort((a, b) => Number(b.urgent) - Number(a.urgent))
   if (status === 'en_attente') sorted.sort((a, b) => nameOf(a.waiting_on_id).localeCompare(nameOf(b.waiting_on_id), 'fr'))
   if (status === 'termine') sorted.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
   return sorted
@@ -191,8 +193,13 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     if (!overKey.startsWith('col:') && overKey !== activeKey && ids.includes(overKey)) {
       ids = arrayMove(ids, ids.indexOf(activeKey), ids.indexOf(overKey))
     }
-    const index = ids.indexOf(activeKey)
     const list = ids.filter((id) => id !== activeKey).map((id) => byId.get(id)!)
+    let index = ids.indexOf(activeKey)
+    if (target !== 'termine') {
+      // Une tâche urgente reste au-dessus des autres, une tâche normale en dessous des urgentes.
+      const urgentCount = list.filter((t) => t.urgent).length
+      index = task.urgent ? Math.min(index, urgentCount) : Math.max(index, urgentCount)
+    }
     const position = positionBetween(list[index - 1], list[index])
 
     if (target === 'en_attente' && task.status !== 'en_attente') {
