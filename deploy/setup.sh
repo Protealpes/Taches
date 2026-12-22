@@ -5,16 +5,26 @@ mkdir -p "$WEB_ROOT"
 
 if systemctl is-active --quiet caddy; then
   CF=/etc/caddy/Caddyfile
-  if ! grep -qE "^[[:space:]]*$DOMAIN([[:space:]]|,|\{|$)" "$CF"; then
-    cp "$CF" "$CF.bak-$(date +%Y%m%d%H%M%S)"
-    BACKUP=$(ls -t "$CF".bak-* | head -1)
+  VERSION="taches-site v2"
+  if ! grep -q "# $VERSION" "$CF"; then
+    BACKUP="$CF.bak-$(date +%Y%m%d%H%M%S)"
+    cp "$CF" "$BACKUP"
+    # Retire l'ancien bloc du site (de « $DOMAIN { » jusqu'à la « } » de fin de bloc)
+    awk -v d="$DOMAIN {" '
+      $0 ~ /^# taches-site/ { next }
+      $0 == d { skip = 1; next }
+      skip && $0 == "}" { skip = 0; next }
+      !skip { print }
+    ' "$BACKUP" > "$CF"
     cat >> "$CF" <<CADDY
-
+# $VERSION
 $DOMAIN {
 	root * $WEB_ROOT
 	encode zstd gzip
-	header /assets/* Cache-Control "public, max-age=31536000, immutable"
-	header /index.html Cache-Control "no-cache"
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@pages not path /assets/*
+	header @pages Cache-Control "no-cache"
 	try_files {path} /index.html
 	file_server
 }
@@ -25,7 +35,7 @@ CADDY
       exit 1
     fi
     systemctl reload caddy
-    echo "Site $DOMAIN ajouté à Caddy."
+    echo "Configuration Caddy du site $DOMAIN mise à jour ($VERSION)."
   fi
   exit 0
 fi
