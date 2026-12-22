@@ -68,7 +68,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_HuqZPUIWrq3rPNp6l0KjWw_ZqkbqqmD
         run: npm ci && npm run build
 
-      - name: Préparation du serveur (nginx + HTTPS, idempotent)
+      - name: Préparation du serveur web (Caddy, HTTPS auto)
         if: github.event.inputs.mode != 'inspect'
         run: |
           set -o pipefail
