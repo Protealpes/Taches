@@ -20,12 +20,21 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
         task.urgent && !done ? 'border-red-200 dark:border-red-500/30' : 'border-zinc-200/80 dark:border-zinc-800'
       } ${dragging ? 'rotate-1 shadow-xl shadow-zinc-950/10' : 'shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-zinc-300 hover:shadow-sm dark:hover:border-zinc-700'}`}
     >
-      {(task.urgent || category) && (
-        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+      <div className="mb-2 flex items-start gap-1.5">
+        <div className="flex min-h-5 flex-1 flex-wrap items-center gap-1.5">
           {task.urgent && !done && <UrgentBadge />}
           <CategoryBadge category={category} />
         </div>
-      )}
+        {/* À qui est destinée la tâche, visible d'un coup d'œil */}
+        {assignee ? (
+          <span className="inline-flex max-w-[55%] shrink-0 items-center gap-1.5 rounded-full bg-zinc-100 py-0.5 pr-2 pl-0.5 text-[11px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" title={`Assignée à ${assignee.full_name}`}>
+            <Avatar profile={assignee} size={18} />
+            <span className="truncate">{assignee.full_name.split(/\s+/)[0]}</span>
+          </span>
+        ) : (
+          <span className="shrink-0 rounded-full border border-dashed border-zinc-300 px-2 py-0.5 text-[11px] text-zinc-400 dark:border-zinc-700">Non assignée</span>
+        )}
+      </div>
       <p className={`text-[13px] leading-snug font-medium ${done ? 'text-zinc-500 dark:text-zinc-400' : ''}`}>
         {done && <CheckCircle2 size={13} className="mr-1 -mt-0.5 inline text-emerald-500" />}
         {task.title}
@@ -36,7 +45,7 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
           Infos demandées à {task.info_from_company ?? profileById.get(task.info_from_id!)?.full_name}
         </p>
       )}
-      {(assignee || task.due_date || !!commentCount) && (
+      {(task.due_date || !!commentCount) && (
         <div className="mt-2.5 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
           {task.due_date && (
             <span className={`inline-flex items-center gap-1 ${overdue ? 'font-medium text-red-600 dark:text-red-400' : ''}`}>
@@ -50,9 +59,6 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
               {commentCount}
             </span>
           )}
-          <span className="ml-auto">
-            <Avatar profile={assignee} />
-          </span>
         </div>
       )}
     </div>
@@ -84,7 +90,7 @@ export function SortableTaskCard({ task, onOpen, onTrash, onHover }: { task: Tas
         <button
           type="button"
           title="Mettre à la corbeille (touche Suppr)"
-          className="absolute top-2 right-2 rounded-md bg-white/90 p-1 text-zinc-400 opacity-0 shadow-sm ring-1 ring-zinc-200 transition group-hover/card:opacity-100 hover:text-red-600 dark:bg-zinc-900/90 dark:ring-zinc-700"
+          className="absolute right-2 bottom-2 rounded-md bg-white/90 p-1 text-zinc-400 opacity-0 shadow-sm ring-1 ring-zinc-200 transition group-hover/card:opacity-100 hover:text-red-600 dark:bg-zinc-900/90 dark:ring-zinc-700"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
