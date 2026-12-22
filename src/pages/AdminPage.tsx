@@ -5,6 +5,7 @@ import { useData } from '../lib/data'
 import { useAuth } from '../lib/auth'
 import type { Profile, Role } from '../lib/types'
 import { Avatar, Modal } from '../components/ui'
+import { ColumnsAdmin } from '../components/ColumnsAdmin'
 
 async function adminCall(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('admin-users', { body })
@@ -128,6 +129,8 @@ export function AdminPage() {
             </table>
           </div>
         </section>
+
+        <ColumnsAdmin run={run} busy={busy} />
 
         <section>
           <h2 className="text-lg font-semibold tracking-tight">Catégories</h2>

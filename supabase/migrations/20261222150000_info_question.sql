@@ -1,0 +1,3 @@
+-- Appliquée le 2026-12-22 via MCP Supabase (migrations "info_question" et "info_question_activity") :
+-- tasks.info_question (question posée en Besoin d'infos), vidée par tasks_before_write hors besoin_infos,
+-- activité 'info_question' via le trigger tasks_log_info_question.

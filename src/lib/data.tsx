@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { Category, Profile, Task } from './types'
+import type { BoardColumn, Category, Profile, Task } from './types'
 import { ARCHIVE_AFTER_DAYS } from './constants'
 
 interface DataState {
   tasks: Task[]
   profiles: Profile[]
   categories: Category[]
+  columns: BoardColumn[]
+  columnOf: (t: Pick<Task, 'status' | 'column_id'>) => BoardColumn | undefined
   loading: boolean
   error: string | null
   showArchive: boolean
@@ -35,6 +37,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [columns, setColumns] = useState<BoardColumn[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showArchive, setShowArchive] = useState(false)
@@ -51,10 +54,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [showArchive])
 
   const reloadPeople = useCallback(async () => {
-    const [p, c] = await Promise.all([
+    const [p, c, k] = await Promise.all([
       supabase.from('profiles').select('*').order('full_name'),
       supabase.from('categories').select('*').order('position'),
+      supabase.from('board_columns').select('*').order('position'),
     ])
+    if (k.data) setColumns(k.data as BoardColumn[])
     if (p.data) setProfiles(p.data as Profile[])
     if (c.data) setCategories(c.data as Category[])
   }, [])
@@ -73,11 +78,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => reloadPeople())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, () => reloadPeople())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'board_columns' }, () => {
+        reloadPeople()
+        loadTasks()
+      })
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [reloadPeople])
+  }, [reloadPeople, loadTasks])
 
   const createTask = useCallback(async (t: Partial<Task>) => {
     const { data: u } = await supabase.auth.getUser()
@@ -95,6 +104,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const updateTask = useCallback(async (id: string, patch: Partial<Task>) => {
+    // Choisir un statut sans préciser de colonne ramène la tâche dans la colonne de base de ce statut.
+    if ('status' in patch && !('column_id' in patch)) patch = { ...patch, column_id: null }
     let previous: Task | undefined
     setTasks((l) => {
       previous = l.find((t) => t.id === id)
@@ -157,10 +168,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const profileById = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles])
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const columnOf = useCallback(
+    (t: Pick<Task, 'status' | 'column_id'>) => (t.column_id && columns.find((c) => c.id === t.column_id)) || columns.find((c) => c.system_status === t.status),
+    [columns],
+  )
 
   return (
     <DataContext.Provider
-      value={{ tasks, profiles, categories, loading, error, showArchive, setShowArchive, profileById, categoryById, createTask, updateTask, deleteTask, trashTask, restoreTask, reloadPeople }}
+      value={{ tasks, profiles, categories, columns, columnOf, loading, error, showArchive, setShowArchive, profileById, categoryById, createTask, updateTask, deleteTask, trashTask, restoreTask, reloadPeople }}
     >
       {children}
       {undo && (

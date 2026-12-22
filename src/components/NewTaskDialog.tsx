@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Flame } from 'lucide-react'
-import type { Status } from '../lib/types'
+import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
 import { inlineIds, pastedFileName, uploadAttachment } from '../lib/attachments'
 import { Modal } from './ui'
-import { CategoryChips, InfoFromPicker, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView, type FileItem } from './Description'
 
 interface Pending extends FileItem {
@@ -12,17 +12,20 @@ interface Pending extends FileItem {
   inline: boolean
 }
 
-export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: { open: boolean; onClose: () => void; initialStatus: Status; currentUserId: string }) {
-  const { profiles, categories, tasks, createTask } = useData()
+export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: { open: boolean; onClose: () => void; initialColumn: string | null; currentUserId: string }) {
+  const { profiles, categories, tasks, createTask, columns, columnOf } = useData()
   const [urgent, setUrgent] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [status, setStatus] = useState<Status>(initialStatus)
+  const [colId, setColId] = useState<string | null>(initialColumn)
+  const column = columns.find((c) => c.id === colId) ?? columns.find((c) => c.system_status === 'a_faire')
+  const status = column ? statusOf(column) : 'a_faire'
   const [category, setCategory] = useState<string | null>(null)
   const [assignee, setAssignee] = useState<string | null>(currentUserId)
   const [waitingOn, setWaitingOn] = useState<string | null>(null)
   const [info, setInfo] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
   const [due, setDue] = useState('')
+  const [question, setQuestion] = useState('')
   const [files, setFiles] = useState<Pending[]>([])
   const [preview, setPreview] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -36,12 +39,13 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
       setUrgent(false)
       setTitle('')
       setDescription('')
-      setStatus(initialStatus)
+      setColId(initialColumn)
       setCategory(null)
       setAssignee(currentUserId)
       setWaitingOn(null)
       setInfo({ info_from_id: null, info_from_company: null })
       setDue('')
+      setQuestion('')
       setFiles([])
       setPreview(false)
       setError(null)
@@ -49,14 +53,16 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
       files.forEach((f) => f.url && URL.revokeObjectURL(f.url))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialStatus, currentUserId])
+  }, [open, initialColumn, currentUserId])
 
   const missing =
     status === 'en_attente' && !waitingOn
       ? 'Choisis la personne attendue'
       : status === 'besoin_infos' && !info.info_from_id && !info.info_from_company?.trim()
         ? 'Indique à qui tu demandes l’info'
-        : null
+        : status === 'besoin_infos' && !question.trim() && !description.trim()
+          ? 'Précise la question ou ce qui est demandé'
+          : null
 
   function addFiles(list: File[], inline: boolean) {
     const items = list.map((file) => {
@@ -73,18 +79,19 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
     setSaving(true)
     setError(null)
     const id = crypto.randomUUID()
-    const min = Math.min(0, ...tasks.filter((t) => t.status === status).map((t) => t.position))
+    const min = Math.min(0, ...tasks.filter((t) => columnOf(t)?.id === column?.id).map((t) => t.position))
     const created = await createTask({
       id,
       title: title.trim(),
       description: description.trim(),
-      status,
+      ...(column ? columnPatch(column) : { status }),
       urgent,
       category_id: category,
       assignee_id: assignee,
       waiting_on_id: status === 'en_attente' ? waitingOn : null,
       info_from_id: status === 'besoin_infos' ? info.info_from_id : null,
       info_from_company: status === 'besoin_infos' ? info.info_from_company?.trim() || null : null,
+      info_question: status === 'besoin_infos' ? question.trim() || null : null,
       due_date: due || null,
       position: min - 1024,
     })
@@ -133,7 +140,7 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
 
         <div>
           <span className="label">Statut</span>
-          <StatusPills value={status} onChange={setStatus} />
+          <StatusPills value={column?.id} onChange={(c) => setColId(c.id)} columns={columns} />
         </div>
 
         {status === 'en_attente' && (
@@ -146,6 +153,7 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
           <div className="rounded-lg bg-violet-50/70 p-3 dark:bg-violet-500/5">
             <span className="label text-violet-700 dark:text-violet-400">Infos demandées à</span>
             <InfoFromPicker personId={info.info_from_id} company={info.info_from_company} onChange={setInfo} profiles={profiles} suggested={suggestedAssignees} tasks={tasks} />
+            <InfoQuestion value={question} onChange={setQuestion} required={!description.trim()} />
           </div>
         )}
 

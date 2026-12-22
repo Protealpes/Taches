@@ -1,0 +1,2 @@
+-- Colonnes du tableau configurables par les admins (appliquée le 2026-12-22 via MCP Supabase, migration "board_columns").
+-- Voir la base : table public.board_columns, colonne tasks.column_id, triggers a_tasks_apply_column et board_columns_sync_tasks.
