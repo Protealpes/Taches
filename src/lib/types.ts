@@ -15,6 +15,7 @@ export interface Profile {
   notify_comment: boolean
   notify_change: boolean
   notify_overdue: boolean
+  notify_my_tasks: boolean
 }
 
 export interface Category {

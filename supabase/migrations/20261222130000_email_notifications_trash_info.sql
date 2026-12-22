@@ -3,6 +3,12 @@
 -- - Mise à la corbeille d'une tâche urgente : email « tâche supprimée » (au passage deleted_at null → non null).
 -- - Restauration, purge et modifications d'une tâche dans la corbeille : aucun email.
 -- - Statut « Besoin d'infos » avec une personne de l'équipe : traitée comme « En attente de » (demande, puis réponse au demandeur).
+-- - Suivi de mes tâches (activé par défaut) : la personne qui a créé une tâche est prévenue à chaque changement de statut.
+
+alter table public.profiles add column notify_my_tasks boolean not null default true;
+alter table private.email_outbox drop constraint email_outbox_kind_check;
+alter table private.email_outbox add constraint email_outbox_kind_check
+  check (kind in ('assigned','waiting','reply','comment','urgent','change','overdue','deleted','status'));
 
 create or replace function private.last_asker(p_task uuid) returns uuid
 language sql stable security definer set search_path = '' as $$
@@ -27,6 +33,7 @@ begin
       when 'comment'  then r.notify_comment
       when 'change'   then r.notify_change
       when 'overdue'  then r.notify_overdue
+      when 'status'   then r.notify_my_tasks
       else false end;
   if not (p_forced or wanted) then return; end if;
   insert into private.email_outbox (recipient_id, task_id, kind, payload)
@@ -143,6 +150,13 @@ begin
       perform private.queue_email(p, actor, 'reply', new, forced, jsonb_build_object('changes', changes));
     elsif new.urgent and not old.urgent then
       perform private.queue_email(p, actor, 'urgent', new, true);
+    elsif p = new.created_by and new.status is distinct from old.status then
+      -- suivi de mes tâches : réglage propre, sauf urgence ; sinon le réglage « changements » prend le relais
+      if new.urgent or exists (select 1 from public.profiles where id = p and notify_my_tasks) then
+        perform private.queue_email(p, actor, 'status', new, forced, jsonb_build_object('changes', changes));
+      else
+        perform private.queue_email(p, actor, 'change', new, forced, jsonb_build_object('changes', changes));
+      end if;
     elsif forced or notable then
       perform private.queue_email(p, actor, 'change', new, forced, jsonb_build_object('changes', changes));
     end if;

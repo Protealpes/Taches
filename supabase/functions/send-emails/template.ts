@@ -26,7 +26,7 @@ export interface Payload {
   days_late?: number
 }
 
-export type Kind = 'assigned' | 'waiting' | 'reply' | 'comment' | 'urgent' | 'change' | 'overdue' | 'deleted'
+export type Kind = 'assigned' | 'waiting' | 'reply' | 'comment' | 'urgent' | 'change' | 'overdue' | 'deleted' | 'status'
 
 export interface Email {
   kind: Kind
@@ -111,6 +111,21 @@ function copy({ kind, payload: p }: Email) {
         : { subject: `Tâche modifiée : ${t}`, h1: 'Une tâche a été modifiée', say: [p.actor, ' a modifié cette tâche.'], cta: 'Ouvrir la tâche', why: 'tu participes à cette tâche' }
     case 'overdue':
       return { subject: `En retard : ${t}`, h1: 'Une tâche est en retard', say: ['', `l’échéance est dépassée ${late}. Termine la tâche ou choisis une nouvelle date.`], cta: 'Ouvrir la tâche', why: 'tu participes à cette tâche' }
+    case 'status': {
+      const by = p.actor
+      switch (p.status) {
+        case 'en_cours':
+          return { subject: `Ta tâche est en cours : ${t}`, h1: 'Ta tâche est en cours de traitement', say: [by, ' a commencé à traiter ta tâche.'], cta: 'Suivre la tâche', why: 'tu as créé cette tâche' }
+        case 'termine':
+          return { subject: `Ta tâche est terminée : ${t}`, h1: 'Ta tâche est terminée', say: [by, ' a terminé ta tâche.'], cta: 'Voir la tâche', why: 'tu as créé cette tâche' }
+        case 'en_attente':
+          return { subject: `Ta tâche est en attente : ${t}`, h1: 'Ta tâche est en attente', say: [by, p.waiting_on ? ` attend un retour de ${p.waiting_on}.` : ' a mis ta tâche en attente.'], cta: 'Suivre la tâche', why: 'tu as créé cette tâche' }
+        case 'besoin_infos':
+          return { subject: `Infos demandées sur ta tâche : ${t}`, h1: 'Des infos sont demandées', say: [by, p.info_from ? ` a besoin d’infos de ${p.info_from} pour avancer.` : ' a besoin d’infos pour avancer.'], cta: 'Suivre la tâche', why: 'tu as créé cette tâche' }
+        default:
+          return { subject: `Ta tâche a changé de statut : ${t}`, h1: 'Ta tâche a changé de statut', say: [by, ' a changé le statut de ta tâche.'], cta: 'Suivre la tâche', why: 'tu as créé cette tâche' }
+      }
+    }
     case 'deleted':
       return { subject: `Tâche supprimée : ${t}`, h1: 'Une tâche a été supprimée', say: [p.actor, ' a supprimé cette tâche.'], cta: 'Ouvrir le tableau', why: 'tu participais à cette tâche' }
   }
