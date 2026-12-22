@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext,
   DragOverlay,
   PointerSensor,
   KeyboardSensor,
+  closestCenter,
   closestCorners,
+  pointerWithin,
+  type CollisionDetection,
   useDroppable,
   useSensor,
   useSensors,
@@ -136,6 +139,23 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     return map
   }, [order, columns, byId])
 
+  const orderRef = useRef(order)
+  orderRef.current = order
+  // Détection de la cible : d'abord la colonne sous le pointeur (même vide), puis la carte la plus proche dans cette colonne.
+  const collision: CollisionDetection = (args) => {
+    const col = pointerWithin(args).find((c) => String(c.id).startsWith('col:'))
+    if (col) {
+      const ids = new Set(orderRef.current?.[String(col.id).slice(4) as Status] ?? [])
+      const inCol = args.droppableContainers.filter((c) => ids.has(String(c.id)))
+      if (inCol.length) {
+        const hit = closestCenter({ ...args, droppableContainers: inCol })
+        if (hit.length) return hit
+      }
+      return [col]
+    }
+    return closestCorners(args)
+  }
+
   function containerOf(id: string, o: Record<Status, string[]>): Status | undefined {
     if (id.startsWith('col:')) return id.slice(4) as Status
     return STATUSES.find((s) => o[s.id].includes(id))?.id
@@ -242,7 +262,7 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
 
   return (
     <>
-      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
+      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
         <div className="flex h-full gap-4 overflow-x-auto px-6 pb-6">
           {STATUSES.map((s) => {
             const list = display.get(s.id) ?? []
