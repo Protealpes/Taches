@@ -3,6 +3,7 @@
 -- - Mise à la corbeille d'une tâche urgente : email « tâche supprimée » (au passage deleted_at null → non null).
 -- - Restauration, purge et modifications d'une tâche dans la corbeille : aucun email.
 -- - Statut « Besoin d'infos » avec une personne de l'équipe : traitée comme « En attente de » (demande, puis réponse au demandeur).
+-- - Une demande (en attente / infos) adressée à soi-même est quand même envoyée.
 -- - Suivi de mes tâches (activé par défaut) : la personne qui a créé une tâche est prévenue à chaque changement de statut.
 
 alter table public.profiles add column notify_my_tasks boolean not null default true;
@@ -23,7 +24,8 @@ declare
   r public.profiles;
   wanted boolean;
 begin
-  if p_to is null or p_to = p_actor then return; end if;
+  -- on ne prévient pas la personne qui agit, sauf si elle se demande quelque chose à elle-même
+  if p_to is null or (p_to = p_actor and p_kind <> 'waiting') then return; end if;
   select * into r from public.profiles where id = p_to and active;
   if not found then return; end if;
   wanted := case p_kind

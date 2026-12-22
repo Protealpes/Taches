@@ -152,3 +152,9 @@ select pg_temp.expect('suivi désactivé mais changements activés', 'c:change')
 select pg_temp.act('c');
 update public.tasks set status = 'en_cours' where title = 'Suivi';
 select pg_temp.expect('la créatrice change elle-même le statut : rien pour elle', '');
+
+-- demande d'infos à soi-même sur une urgente
+select pg_temp.act('c');
+insert into public.tasks (id, title, urgent, status) select gen_random_uuid(), 'Moi', true, 'en_cours';
+update public.tasks set status = 'besoin_infos', info_from_id = pg_temp.id('c') where title = 'Moi';
+select pg_temp.expect('infos demandées à soi-même : email quand même', 'c:waiting');
