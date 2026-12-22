@@ -23,6 +23,7 @@ export interface Payload {
   changes?: Change[]
   comment?: string
   question?: string | null
+  description?: string | null
   comment_at?: string
   days_late?: number
 }
@@ -60,6 +61,18 @@ const dot = (c: string, n = 7) => `<span style="display:inline-block;width:${n}p
 const badge = (c: string, label: string, bg: string, fg: string, bd: string) =>
   `<span style="display:inline-block;margin-right:6px;padding:3px 8px;border-radius:6px;background:${bg};border:1px solid ${bd};font-size:12px;line-height:16px;font-weight:600;color:${fg}">${dot(c, 6)}${label}</span>`
 const strong = (t: string) => `<strong style="font-weight:600;color:#18181b">${esc(t)}</strong>`
+
+/** Description lisible dans un email : images remplacées, Markdown simple retiré, longueur limitée. */
+export function plain(s: string, max = 800) {
+  const t = s
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_m, n) => `[image${n ? ` : ${n}` : ''}]`)
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return t.length > max ? `${t.slice(0, max).replace(/\s+\S*$/, '')}…` : t
+}
 
 function statusText(p: Payload) {
   if (p.status === 'en_attente' && p.waiting_on) return `En attente de ${p.waiting_on}`
@@ -158,14 +171,24 @@ export function render(e: Email) {
     (p.urgent ? badge('#ef4444', 'Urgent', '#fef2f2', '#b91c1c', '#fecaca') : '') +
     (p.category ? badge(hex(p.category.color, '#64748b'), esc(p.category.name), '#f4f4f5', '#52525b', '#f4f4f5') : '')
 
-  const asked = !p.comment && p.status === 'besoin_infos' && p.question ? p.question : ''
-  const quote = asked
-    ? table(
-        `<tr><td style="padding:16px 18px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px"><p style="margin:0 0 6px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.3px;text-transform:uppercase;color:#c2410c">Ce qui est demandé</p><p style="margin:0;font-size:14px;line-height:22px;color:#3f3f46;word-break:break-word">${esc(asked).replace(/\r?\n/g, '<br>')}</p></td></tr>`,
-        'width:100%;margin:0 0 16px',
-        'width="100%"',
-      )
-    : p.comment
+  // Ce qui a été écrit : la question posée, puis la description quand elle aide à comprendre sans ouvrir la tâche.
+  const asked = p.status === 'besoin_infos' && p.question ? p.question : ''
+  const descChanged = p.changes?.some((x) => x.field === 'description')
+  const showDesc =
+    !!p.description &&
+    !p.comment &&
+    (descChanged || ['assigned', 'waiting', 'urgent'].includes(e.kind) || (p.status === 'besoin_infos' && ['status', 'change'].includes(e.kind)))
+  const desc = showDesc ? plain(p.description!) : ''
+  const note = (label: string, body: string, bg: string, bd: string, fg: string) =>
+    table(
+      `<tr><td style="padding:16px 18px;background:${bg};border:1px solid ${bd};border-radius:10px"><p style="margin:0 0 6px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.3px;text-transform:uppercase;color:${fg}">${label}</p><p style="margin:0;font-size:14px;line-height:22px;color:#3f3f46;word-break:break-word">${esc(body).replace(/\r?\n/g, '<br>')}</p></td></tr>`,
+      'width:100%;margin:0 0 16px',
+      'width="100%"',
+    )
+  const written =
+    (asked ? note('Ce qui est demandé', asked, '#fff7ed', '#fed7aa', '#c2410c') : '') +
+    (desc ? note(descChanged ? 'Nouvelle description' : 'Description', desc, '#fafafa', '#e4e4e7', '#71717a') : '')
+  const quote = p.comment
     ? table(
         `<tr><td style="padding:16px 18px;background:#f4f4f5;border-radius:10px">${table(
           `<tr><td align="center" style="width:26px;height:26px;border-radius:13px;background:${hex(p.actor_color, '#4f46e5')};font-size:11px;font-weight:600;color:#ffffff">${esc(initials(p.actor))}</td><td style="padding-left:10px;font-size:13px;line-height:20px;color:#63636b">${strong(p.actor)}${p.comment_at ? ` · ${esc(moment(p.comment_at))}` : ''}</td></tr>`,
@@ -207,7 +230,7 @@ ${table(
 <tr><td class="box" style="padding:36px;background:#ffffff;border:1px solid #e4e4e7;border-radius:14px">
 <h1 style="margin:0 0 10px;font-size:22px;line-height:29px;font-weight:600;letter-spacing:-0.3px;color:#18181b">${esc(c.h1)}</h1>
 <p style="margin:0 0 24px;font-size:15px;line-height:24px;color:#52525b">${esc(hello)} ${c.say[0] ? strong(c.say[0]) : ''}${esc(c.say[1])}</p>
-${quote}${card}
+${written}${quote}${card}
 ${table(`<tr><td align="center" bgcolor="#18181b" style="border-radius:8px;background:#18181b"><a href="${esc(url)}" style="display:block;padding:13px 22px;font-size:14px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none">${c.cta}</a></td></tr>`, '', 'class="cta"')}
 </td></tr>
 <tr><td style="padding:20px 4px 0;font-size:12px;line-height:19px;color:#6b6b74">${why}<br>Protéalpes · Email automatique, merci de ne pas y répondre.</td></tr>`,
@@ -226,6 +249,7 @@ ${table(`<tr><td align="center" bgcolor="#18181b" style="border-radius:8px;backg
     `${hello} ${c.say.join('')}`,
     ...(p.comment ? ['', `« ${p.comment} »`] : []),
     ...(asked ? ['', `Ce qui est demandé : ${asked}`] : []),
+    ...(desc ? ['', `${descChanged ? 'Nouvelle description' : 'Description'} :`, desc] : []),
     '',
     `${p.title}${p.urgent ? ' (urgent)' : ''}`,
     ...rows.map(([k, , v]) => `${k} : ${v}`),
