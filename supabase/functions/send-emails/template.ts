@@ -3,7 +3,7 @@ export const APP_URL = 'https://taches.protealpes.info'
 const LOGO_URL = 'https://fciapjipqccofznzspnk.supabase.co/functions/v1/send-emails/logo.png'
 
 export interface Change {
-  field: 'status' | 'waiting_on' | 'assignee' | 'due_date' | 'urgent' | 'category' | 'title' | 'description'
+  field: 'status' | 'waiting_on' | 'info_from' | 'assignee' | 'due_date' | 'urgent' | 'category' | 'title' | 'description'
   from?: string | null
   to?: string | boolean | null
 }
@@ -17,6 +17,7 @@ export interface Payload {
   due_date?: string | null
   assignee?: string | null
   waiting_on?: string | null
+  info_from?: string | null
   creator?: string | null
   category?: { name: string; color: string } | null
   changes?: Change[]
@@ -61,6 +62,7 @@ const strong = (t: string) => `<strong style="font-weight:600;color:#18181b">${e
 
 function statusText(p: Payload) {
   if (p.status === 'en_attente' && p.waiting_on) return `En attente de ${p.waiting_on}`
+  if (p.status === 'besoin_infos' && p.info_from) return `Infos demandées à ${p.info_from}`
   return STATUS[p.status]?.label ?? p.status
 }
 
@@ -70,6 +72,8 @@ function changeRow(c: Change): [string, string] {
       return ['Statut', `${STATUS[c.from ?? '']?.label ?? '?'} → ${STATUS[String(c.to)]?.label ?? '?'}`]
     case 'waiting_on':
       return ['En attente de', String(c.to)]
+    case 'info_from':
+      return ['Infos demandées à', String(c.to)]
     case 'assignee':
       return ['Assignée à', c.to ? String(c.to) : 'Personne']
     case 'due_date':
@@ -124,7 +128,7 @@ export function render(e: Email) {
   const changes = (p.changes ?? []).map(changeRow)
   for (const [k, v] of changes) rows.push([k, esc(v), v])
   const has = (k: string) => changes.some(([x]) => x === k)
-  if (!has('Statut') && !has('En attente de')) rows.push(['Statut', dot(STATUS[p.status]?.color ?? '#a1a1aa') + esc(statusText(p)), statusText(p)])
+  if (!has('Statut') && !has('En attente de') && !has('Infos demandées à')) rows.push(['Statut', dot(STATUS[p.status]?.color ?? '#a1a1aa') + esc(statusText(p)), statusText(p)])
   if (p.due_date && !has('Échéance')) {
     const d = day(p.due_date)
     rows.push(['Échéance', e.kind === 'overdue' ? `<span style="font-weight:600;color:#c81e1e">${esc(d)}</span>` : esc(d), d])

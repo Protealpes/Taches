@@ -98,3 +98,35 @@ begin
   if not exists (select 1 from net.calls) then raise exception 'ÉCHEC réveil'; end if;
   raise notice 'ok  file d’attente : secret, pas de doublon, reprise';
 end $$;
+
+-- corbeille et « infos demandées à »
+update public.profiles set notify_comment = false, notify_waiting = false, notify_change = false, notify_reply = false;
+insert into seen select id from private.email_outbox;
+select pg_temp.act('c');
+insert into public.tasks (id, title, urgent, assignee_id) select gen_random_uuid(), 'Corbeille', true, pg_temp.id('a');
+select pg_temp.expect('corbeille : création', 'a:assigned');
+update public.tasks set deleted_at = now(), deleted_by = pg_temp.id('c') where title = 'Corbeille';
+select pg_temp.expect('mise à la corbeille d’une urgente', 'a:deleted');
+update public.tasks set title = 'Corbeille 2' where title = 'Corbeille';
+insert into public.task_comments (task_id, body) select id, 'x' from public.tasks where title = 'Corbeille 2';
+select pg_temp.expect('modification et commentaire dans la corbeille : aucun email', '');
+update public.tasks set deleted_at = null where title = 'Corbeille 2';
+select pg_temp.expect('restauration : aucun email', '');
+update public.tasks set deleted_at = now() where title = 'Corbeille 2';
+insert into seen select id from private.email_outbox;
+select set_config('app.purging_trash', 'on', false);
+delete from public.tasks where title = 'Corbeille 2';
+select set_config('app.purging_trash', '', false);
+select pg_temp.expect('purge : aucun email', '');
+insert into public.tasks (id, title, urgent, assignee_id) select gen_random_uuid(), 'Infos', true, pg_temp.id('c');
+select pg_temp.act('a');
+update public.tasks set status = 'besoin_infos', info_from_id = pg_temp.id('b') where title = 'Infos';
+select pg_temp.expect('besoin d’infos demandé à une personne', 'b:waiting c:change');
+select pg_temp.act('b');
+insert into public.task_comments (task_id, body) select id, 'voilà' from public.tasks where title = 'Infos';
+select pg_temp.expect('réponse de la personne sollicitée', 'a:reply c:reply');
+update public.tasks set status = 'en_cours' where title = 'Infos';
+select pg_temp.expect('réponse par changement de statut', 'a:reply c:reply');
+select pg_temp.act('a');
+update public.tasks set status = 'besoin_infos', info_from_company = 'Transporteur' where title = 'Infos';
+select pg_temp.expect('infos demandées à une entreprise : pas de demande, simple changement', 'c:change');

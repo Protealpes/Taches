@@ -23,6 +23,8 @@ create table public.tasks (id uuid primary key default gen_random_uuid(), title 
   created_by uuid references public.profiles(id) on delete set null default auth.uid(), due_date date, position double precision not null default 0,
   completed_at timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   category_id uuid references public.categories(id) on delete set null,
+  info_from_id uuid references public.profiles(id) on delete set null, info_from_company text,
+  deleted_at timestamptz, deleted_by uuid,
   constraint waiting_on_required check (status <> 'en_attente' or waiting_on_id is not null));
 create table public.task_comments (id uuid primary key default gen_random_uuid(), task_id uuid not null references public.tasks(id) on delete cascade,
   author_id uuid references public.profiles(id) on delete set null default auth.uid(), body text not null, created_at timestamptz not null default now());
@@ -32,12 +34,15 @@ create function private.is_active_user() returns boolean language sql stable sec
 create function private.is_admin() returns boolean language sql stable security definer set search_path = '' as $$ select exists (select 1 from public.profiles where id = auth.uid() and active and role = 'admin') $$;
 
 create function public.tasks_before_write() returns trigger language plpgsql set search_path = '' as $$ begin
-  if new.status <> 'en_attente' then new.waiting_on_id := null; end if; return new; end $$;
+  if new.status <> 'en_attente' then new.waiting_on_id := null; end if;
+  if new.status <> 'besoin_infos' then new.info_from_id := null; new.info_from_company := null; end if; return new; end $$;
 create trigger tasks_before_write before insert or update on public.tasks for each row execute function public.tasks_before_write();
 create function public.tasks_log_activity() returns trigger language plpgsql security definer set search_path = '' as $$ begin
   if tg_op = 'INSERT' then insert into public.task_activity (task_id, actor_id, kind, to_value) values (new.id, auth.uid(), 'created', new.status::text); return new; end if;
   if new.waiting_on_id is distinct from old.waiting_on_id and new.waiting_on_id is not null then
     insert into public.task_activity (task_id, actor_id, kind, to_value) values (new.id, auth.uid(), 'waiting_on', new.waiting_on_id::text); end if;
+  if new.info_from_id is distinct from old.info_from_id and new.info_from_id is not null then
+    insert into public.task_activity (task_id, actor_id, kind, to_value) values (new.id, auth.uid(), 'info_from', new.info_from_id::text); end if;
   return new; end $$;
 create trigger tasks_log_activity after insert or update on public.tasks for each row execute function public.tasks_log_activity();
 alter table public.tasks enable row level security;
