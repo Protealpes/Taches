@@ -1,5 +1,5 @@
 -- Notifications : corbeille et « infos demandées à ».
--- À appliquer APRÈS la migration de la corbeille (colonnes tasks.deleted_at / deleted_by, purge private.purge_trash()).
+-- Appliquée le 2026-12-22 (après trash_columns et info_requested_from).
 -- - Mise à la corbeille d'une tâche urgente : email « tâche supprimée » (au passage deleted_at null → non null).
 -- - Restauration, purge et modifications d'une tâche dans la corbeille : aucun email.
 -- - Statut « Besoin d'infos » avec une personne de l'équipe : traitée comme « En attente de » (demande, puis réponse au demandeur).

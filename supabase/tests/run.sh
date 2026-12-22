@@ -6,7 +6,7 @@ BIN=${PG_BIN:-/usr/lib/postgresql/16/bin}
 DIR=$(mktemp -d); mkdir "$DIR/sql"
 cp base.sql notifications.sql "$DIR/sql/"
 # pg_net et pg_cron n'existent pas en local : remplacés par des imitations dans base.sql
-cat ../migrations/*email_notifications*.sql | grep -v '^create extension' > "$DIR/sql/migration.sql"
+cat ../migrations/*email_notifications*.sql ../migrations/*email_question*.sql | grep -v '^create extension' > "$DIR/sql/migration.sql"
 run() { if [ "$(id -u)" = 0 ]; then su postgres -s /bin/bash -c "$1"; else bash -c "$1"; fi; }
 [ "$(id -u)" = 0 ] && chown -R postgres "$DIR"
 trap 'run "$BIN/pg_ctl -D $DIR/db -m immediate stop" >/dev/null 2>&1 || true; rm -rf "$DIR"' EXIT

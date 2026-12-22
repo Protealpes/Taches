@@ -158,3 +158,13 @@ select pg_temp.act('c');
 insert into public.tasks (id, title, urgent, status) select gen_random_uuid(), 'Moi', true, 'en_cours';
 update public.tasks set status = 'besoin_infos', info_from_id = pg_temp.id('c') where title = 'Moi';
 select pg_temp.expect('infos demandées à soi-même : email quand même', 'c:waiting');
+
+-- la question figure dans l'email
+update public.profiles set notify_waiting = true where id = pg_temp.id('b');
+select pg_temp.act('c');
+update public.tasks set status = 'besoin_infos', info_from_id = pg_temp.id('b'), info_question = 'Quelle taille ?' where title = 'Suivi';
+select pg_temp.expect('question posée à b', 'b:waiting');
+do $$ begin
+  if (select payload->>'question' from private.email_outbox order by id desc limit 1) is distinct from 'Quelle taille ?' then raise exception 'ÉCHEC question absente du payload'; end if;
+  raise notice 'ok question dans le payload';
+end $$;
