@@ -3,7 +3,7 @@ export const APP_URL = 'https://taches.protealpes.info'
 const LOGO_URL = 'https://fciapjipqccofznzspnk.supabase.co/functions/v1/send-emails/logo.png'
 
 export interface Change {
-  field: 'status' | 'waiting_on' | 'assignee' | 'due_date' | 'urgent' | 'category' | 'title' | 'description'
+  field: 'status' | 'waiting_on' | 'info_from' | 'assignee' | 'due_date' | 'urgent' | 'category' | 'title' | 'description'
   from?: string | null
   to?: string | boolean | null
 }
@@ -17,15 +17,17 @@ export interface Payload {
   due_date?: string | null
   assignee?: string | null
   waiting_on?: string | null
+  info_from?: string | null
   creator?: string | null
   category?: { name: string; color: string } | null
   changes?: Change[]
   comment?: string
+  question?: string | null
   comment_at?: string
   days_late?: number
 }
 
-export type Kind = 'assigned' | 'waiting' | 'reply' | 'comment' | 'urgent' | 'change' | 'overdue' | 'deleted'
+export type Kind = 'assigned' | 'waiting' | 'reply' | 'comment' | 'urgent' | 'change' | 'overdue' | 'deleted' | 'status'
 
 export interface Email {
   kind: Kind
@@ -61,6 +63,7 @@ const strong = (t: string) => `<strong style="font-weight:600;color:#18181b">${e
 
 function statusText(p: Payload) {
   if (p.status === 'en_attente' && p.waiting_on) return `En attente de ${p.waiting_on}`
+  if (p.status === 'besoin_infos' && p.info_from) return `Infos demandées à ${p.info_from}`
   return STATUS[p.status]?.label ?? p.status
 }
 
@@ -70,6 +73,8 @@ function changeRow(c: Change): [string, string] {
       return ['Statut', `${STATUS[c.from ?? '']?.label ?? '?'} → ${STATUS[String(c.to)]?.label ?? '?'}`]
     case 'waiting_on':
       return ['En attente de', String(c.to)]
+    case 'info_from':
+      return ['Infos demandées à', String(c.to)]
     case 'assignee':
       return ['Assignée à', c.to ? String(c.to) : 'Personne']
     case 'due_date':
@@ -94,6 +99,8 @@ function copy({ kind, payload: p }: Email) {
     case 'assigned':
       return { subject: `Nouvelle tâche : ${t}`, h1: 'Une tâche t’a été assignée', say: [p.actor, ' t’a confié une nouvelle tâche.'], cta: 'Ouvrir la tâche', why: 'cette tâche t’est assignée' }
     case 'waiting':
+      if (p.status === 'besoin_infos')
+        return { subject: `Infos demandées : ${t}`, h1: 'On a besoin d’infos de ta part', say: [p.actor, p.question ? ' te pose une question pour pouvoir avancer.' : ' a besoin d’infos de ta part pour pouvoir avancer.'], cta: 'Répondre sur la tâche', why: 'des infos te sont demandées sur cette tâche' }
       return { subject: `On attend ta réponse : ${t}`, h1: 'Une tâche attend ta réponse', say: [p.actor, ' a besoin de toi pour pouvoir avancer.'], cta: 'Répondre sur la tâche', why: 'cette tâche est en attente de toi' }
     case 'reply':
       return { subject: `${p.actor} a répondu : ${t}`, h1: 'Tu as une réponse', say: [p.actor, ' a répondu sur cette tâche.'], cta: 'Voir la réponse', why: 'tu participes à cette tâche' }
@@ -107,6 +114,21 @@ function copy({ kind, payload: p }: Email) {
         : { subject: `Tâche modifiée : ${t}`, h1: 'Une tâche a été modifiée', say: [p.actor, ' a modifié cette tâche.'], cta: 'Ouvrir la tâche', why: 'tu participes à cette tâche' }
     case 'overdue':
       return { subject: `En retard : ${t}`, h1: 'Une tâche est en retard', say: ['', `l’échéance est dépassée ${late}. Termine la tâche ou choisis une nouvelle date.`], cta: 'Ouvrir la tâche', why: 'tu participes à cette tâche' }
+    case 'status': {
+      const by = p.actor
+      switch (p.status) {
+        case 'en_cours':
+          return { subject: `Ta tâche est en cours : ${t}`, h1: 'Ta tâche est en cours de traitement', say: [by, ' a commencé à traiter ta tâche.'], cta: 'Suivre la tâche', why: 'tu as créé cette tâche' }
+        case 'termine':
+          return { subject: `Ta tâche est terminée : ${t}`, h1: 'Ta tâche est terminée', say: [by, ' a terminé ta tâche.'], cta: 'Voir la tâche', why: 'tu as créé cette tâche' }
+        case 'en_attente':
+          return { subject: `Ta tâche est en attente : ${t}`, h1: 'Ta tâche est en attente', say: [by, p.waiting_on ? ` attend un retour de ${p.waiting_on}.` : ' a mis ta tâche en attente.'], cta: 'Suivre la tâche', why: 'tu as créé cette tâche' }
+        case 'besoin_infos':
+          return { subject: `Infos demandées sur ta tâche : ${t}`, h1: 'Des infos sont demandées', say: [by, p.info_from ? ` a besoin d’infos de ${p.info_from} pour avancer.` : ' a besoin d’infos pour avancer.'], cta: 'Suivre la tâche', why: 'tu as créé cette tâche' }
+        default:
+          return { subject: `Ta tâche a changé de statut : ${t}`, h1: 'Ta tâche a changé de statut', say: [by, ' a changé le statut de ta tâche.'], cta: 'Suivre la tâche', why: 'tu as créé cette tâche' }
+      }
+    }
     case 'deleted':
       return { subject: `Tâche supprimée : ${t}`, h1: 'Une tâche a été supprimée', say: [p.actor, ' a supprimé cette tâche.'], cta: 'Ouvrir le tableau', why: 'tu participais à cette tâche' }
   }
@@ -124,7 +146,7 @@ export function render(e: Email) {
   const changes = (p.changes ?? []).map(changeRow)
   for (const [k, v] of changes) rows.push([k, esc(v), v])
   const has = (k: string) => changes.some(([x]) => x === k)
-  if (!has('Statut') && !has('En attente de')) rows.push(['Statut', dot(STATUS[p.status]?.color ?? '#a1a1aa') + esc(statusText(p)), statusText(p)])
+  if (!has('Statut') && !has('En attente de') && !has('Infos demandées à')) rows.push(['Statut', dot(STATUS[p.status]?.color ?? '#a1a1aa') + esc(statusText(p)), statusText(p)])
   if (p.due_date && !has('Échéance')) {
     const d = day(p.due_date)
     rows.push(['Échéance', e.kind === 'overdue' ? `<span style="font-weight:600;color:#c81e1e">${esc(d)}</span>` : esc(d), d])
@@ -136,7 +158,14 @@ export function render(e: Email) {
     (p.urgent ? badge('#ef4444', 'Urgent', '#fef2f2', '#b91c1c', '#fecaca') : '') +
     (p.category ? badge(hex(p.category.color, '#64748b'), esc(p.category.name), '#f4f4f5', '#52525b', '#f4f4f5') : '')
 
-  const quote = p.comment
+  const asked = !p.comment && p.status === 'besoin_infos' && p.question ? p.question : ''
+  const quote = asked
+    ? table(
+        `<tr><td style="padding:16px 18px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px"><p style="margin:0 0 6px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.3px;text-transform:uppercase;color:#c2410c">Ce qui est demandé</p><p style="margin:0;font-size:14px;line-height:22px;color:#3f3f46;word-break:break-word">${esc(asked).replace(/\r?\n/g, '<br>')}</p></td></tr>`,
+        'width:100%;margin:0 0 16px',
+        'width="100%"',
+      )
+    : p.comment
     ? table(
         `<tr><td style="padding:16px 18px;background:#f4f4f5;border-radius:10px">${table(
           `<tr><td align="center" style="width:26px;height:26px;border-radius:13px;background:${hex(p.actor_color, '#4f46e5')};font-size:11px;font-weight:600;color:#ffffff">${esc(initials(p.actor))}</td><td style="padding-left:10px;font-size:13px;line-height:20px;color:#63636b">${strong(p.actor)}${p.comment_at ? ` · ${esc(moment(p.comment_at))}` : ''}</td></tr>`,
@@ -196,6 +225,7 @@ ${table(`<tr><td align="center" bgcolor="#18181b" style="border-radius:8px;backg
     '',
     `${hello} ${c.say.join('')}`,
     ...(p.comment ? ['', `« ${p.comment} »`] : []),
+    ...(asked ? ['', `Ce qui est demandé : ${asked}`] : []),
     '',
     `${p.title}${p.urgent ? ' (urgent)' : ''}`,
     ...rows.map(([k, , v]) => `${k} : ${v}`),
