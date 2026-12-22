@@ -33,6 +33,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavLink to="/" end className={link}>
             Tableau
           </NavLink>
+          <NavLink to="/corbeille" className={link}>
+            Corbeille
+          </NavLink>
           {profile?.role === 'admin' && (
             <NavLink to="/admin" className={link}>
               Administration

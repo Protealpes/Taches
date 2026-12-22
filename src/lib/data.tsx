@@ -16,6 +16,8 @@ interface DataState {
   createTask: (t: Partial<Task>) => Promise<Task | null>
   updateTask: (id: string, patch: Partial<Task>) => Promise<boolean>
   deleteTask: (id: string) => Promise<boolean>
+  trashTask: (id: string) => Promise<boolean>
+  restoreTask: (id: string) => Promise<boolean>
   reloadPeople: () => Promise<void>
 }
 
@@ -38,7 +40,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [showArchive, setShowArchive] = useState(false)
 
   const loadTasks = useCallback(async () => {
-    let q = supabase.from('tasks').select('*').order('position')
+    let q = supabase.from('tasks').select('*').is('deleted_at', null).order('position')
     if (!showArchive) {
       const since = new Date(Date.now() - ARCHIVE_AFTER_DAYS * 86400000).toISOString()
       q = q.or(`status.neq.termine,completed_at.gte.${since}`)
@@ -66,6 +68,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .channel('board')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, (payload) => {
         if (payload.eventType === 'DELETE') setTasks((l) => l.filter((t) => t.id !== (payload.old as Task).id))
+        else if ((payload.new as Task).deleted_at) setTasks((l) => l.filter((t) => t.id !== (payload.new as Task).id))
         else setTasks((l) => upsert(l, payload.new as Task))
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => reloadPeople())
@@ -107,6 +110,41 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return true
   }, [])
 
+  const [undo, setUndo] = useState<{ id: string; title: string } | null>(null)
+
+  const trashTask = useCallback(async (id: string) => {
+    let removed: Task | undefined
+    setTasks((l) => {
+      removed = l.find((t) => t.id === id)
+      return l.filter((t) => t.id !== id)
+    })
+    const { error } = await supabase.from('tasks').update({ deleted_at: new Date().toISOString() }).eq('id', id)
+    if (error) {
+      setError(error.message)
+      if (removed) setTasks((l) => upsert(l, removed!))
+      return false
+    }
+    setUndo({ id, title: removed?.title ?? '' })
+    return true
+  }, [])
+
+  const restoreTask = useCallback(async (id: string) => {
+    const { data, error } = await supabase.from('tasks').update({ deleted_at: null }).eq('id', id).select().single()
+    if (error) {
+      setError(error.message)
+      return false
+    }
+    setTasks((l) => upsert(l, data as Task))
+    setUndo((u) => (u?.id === id ? null : u))
+    return true
+  }, [])
+
+  useEffect(() => {
+    if (!undo) return
+    const t = setTimeout(() => setUndo(null), 8000)
+    return () => clearTimeout(t)
+  }, [undo])
+
   const deleteTask = useCallback(async (id: string) => {
     const { error } = await supabase.from('tasks').delete().eq('id', id)
     if (error) {
@@ -122,9 +160,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   return (
     <DataContext.Provider
-      value={{ tasks, profiles, categories, loading, error, showArchive, setShowArchive, profileById, categoryById, createTask, updateTask, deleteTask, reloadPeople }}
+      value={{ tasks, profiles, categories, loading, error, showArchive, setShowArchive, profileById, categoryById, createTask, updateTask, deleteTask, trashTask, restoreTask, reloadPeople }}
     >
       {children}
+      {undo && (
+        <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm text-white shadow-lg dark:bg-white dark:text-zinc-900">
+          <span className="max-w-72 truncate">« {undo.title} » mise à la corbeille</span>
+          <button className="font-semibold underline-offset-2 hover:underline" onClick={() => restoreTask(undo.id)}>
+            Annuler
+          </button>
+        </div>
+      )}
       {error && (
         <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-red-600 px-4 py-2 text-sm text-white shadow-lg" onClick={() => setError(null)}>
           {error}
