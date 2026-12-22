@@ -1,18 +1,34 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { Modal } from './ui'
+import type { Profile } from '../lib/types'
+import { Modal, Toggle } from './ui'
+
+type Prefs = Pick<Profile, 'notify_assigned' | 'notify_waiting' | 'notify_reply' | 'notify_comment' | 'notify_change' | 'notify_overdue'>
+
+const SITUATIONS: { key: keyof Prefs; label: string }[] = [
+  { key: 'notify_assigned', label: 'Une tâche m’est assignée' },
+  { key: 'notify_waiting', label: 'Quelqu’un attend ma réponse' },
+  { key: 'notify_reply', label: 'On répond à ma demande' },
+  { key: 'notify_comment', label: 'Un commentaire est ajouté' },
+  { key: 'notify_change', label: 'Le statut ou l’échéance change' },
+  { key: 'notify_overdue', label: 'L’échéance est dépassée' },
+]
+
+const pickPrefs = (p: Profile) => Object.fromEntries(SITUATIONS.map(({ key }) => [key, p[key]])) as Prefs
 
 export function AccountDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { profile, refreshProfile } = useAuth()
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
+  const [prefs, setPrefs] = useState<Prefs | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (open && profile) {
       setName(profile.full_name)
       setPassword('')
+      setPrefs(pickPrefs(profile))
       setMsg(null)
     }
   }, [open, profile])
@@ -21,8 +37,11 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
     e.preventDefault()
     if (!profile) return
     setMsg(null)
-    if (name.trim() && name.trim() !== profile.full_name) {
-      const { error } = await supabase.from('profiles').update({ full_name: name.trim() }).eq('id', profile.id)
+    const patch: Partial<Profile> = {}
+    if (name.trim() && name.trim() !== profile.full_name) patch.full_name = name.trim()
+    if (prefs) for (const { key } of SITUATIONS) if (prefs[key] !== profile[key]) patch[key] = prefs[key]
+    if (Object.keys(patch).length) {
+      const { error } = await supabase.from('profiles').update(patch).eq('id', profile.id)
       if (error) return setMsg(error.message)
     }
     if (password) {
@@ -44,6 +63,17 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
         <div>
           <span className="label">Nouveau mot de passe</span>
           <input type="password" autoComplete="new-password" className="input" placeholder="Laisser vide pour ne pas changer" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        <div className="border-t border-zinc-100 pt-4 dark:border-zinc-800">
+          <p className="mb-1 text-sm font-medium">Notifications par email</p>
+          <p className="mb-3 text-xs text-zinc-500">Choisis les situations pour lesquelles tu veux un email, sur les tâches qui te concernent.</p>
+          <div className="space-y-2.5">
+            <Toggle checked disabled onChange={() => {}} label={<span>Tâches urgentes <span className="text-xs text-zinc-500">(toujours envoyé)</span></span>} />
+            {prefs &&
+              SITUATIONS.map(({ key, label }) => (
+                <Toggle key={key} tone="accent" checked={prefs[key]} onChange={(v) => setPrefs({ ...prefs, [key]: v })} label={label} />
+              ))}
+          </div>
         </div>
         {msg && <p className="text-sm text-red-600">{msg}</p>}
         <div className="flex justify-end gap-2">

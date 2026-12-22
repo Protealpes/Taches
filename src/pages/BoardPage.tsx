@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Archive, Plus, Search } from 'lucide-react'
 import type { Status } from '../lib/types'
 import { useData } from '../lib/data'
@@ -11,7 +12,10 @@ export function BoardPage() {
   const { profile } = useAuth()
   const { profiles, categories, loading, showArchive, setShowArchive, tasks } = useData()
   const [filters, setFilters] = useState<Filters>({ mine: false, urgent: false, person: null, category: null, q: '' })
-  const [openId, setOpenId] = useState<string | null>(null)
+  // la tâche ouverte est dans l'adresse (?tache=…) pour que les liens des emails y mènent
+  const [params, setParams] = useSearchParams()
+  const openId = params.get('tache')
+  const setOpenId = useCallback((id: string | null) => setParams(id ? { tache: id } : {}, { replace: true }), [setParams])
   const [newStatus, setNewStatus] = useState<Status | null>(null)
   const search = useRef<HTMLInputElement>(null)
 
@@ -37,7 +41,7 @@ export function BoardPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const closePanel = useCallback(() => setOpenId(null), [])
+  const closePanel = useCallback(() => setOpenId(null), [setOpenId])
   if (!profile) return null
 
   const waitingOnMe = tasks.filter((t) => t.status === 'en_attente' && t.waiting_on_id === profile.id).length

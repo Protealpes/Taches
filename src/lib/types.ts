@@ -9,6 +9,12 @@ export interface Profile {
   active: boolean
   color: string
   created_at: string
+  notify_assigned: boolean
+  notify_waiting: boolean
+  notify_reply: boolean
+  notify_comment: boolean
+  notify_change: boolean
+  notify_overdue: boolean
 }
 
 export interface Category {
