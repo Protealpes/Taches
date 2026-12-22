@@ -112,9 +112,10 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
   const visible = useMemo(() => {
     const q = filters.q.trim().toLowerCase()
     return tasks.filter((t) => {
-      if (filters.mine && t.assignee_id !== currentUserId && t.waiting_on_id !== currentUserId) return false
+      // « Mes tâches » : créées par moi, assignées à moi, ou où l'on m'attend / me demande une info
+      if (filters.mine && ![t.created_by, t.assignee_id, t.waiting_on_id, t.info_from_id].includes(currentUserId)) return false
+      if (filters.person && ![t.assignee_id, t.waiting_on_id, t.info_from_id].includes(filters.person)) return false
       if (filters.urgent && !t.urgent) return false
-      if (filters.person && t.assignee_id !== filters.person && t.waiting_on_id !== filters.person) return false
       if (filters.category && t.category_id !== filters.category) return false
       if (q && !t.title.toLowerCase().includes(q) && !t.description.toLowerCase().includes(q)) return false
       return true

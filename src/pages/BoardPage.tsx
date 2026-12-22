@@ -43,7 +43,7 @@ export function BoardPage() {
   const closePanel = useCallback(() => setOpenId(null), [setOpenId])
   if (!profile) return null
 
-  const waitingOnMe = tasks.filter((t) => t.status === 'en_attente' && t.waiting_on_id === profile.id).length
+  const waitingOnMe = tasks.filter((t) => (t.status === 'en_attente' && t.waiting_on_id === profile.id) || (t.status === 'besoin_infos' && t.info_from_id === profile.id)).length
   const chip = (active: boolean) =>
     `rounded-full border px-3 py-1 text-xs font-medium transition ${
       active
