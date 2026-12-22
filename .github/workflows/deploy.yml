@@ -53,8 +53,7 @@ jobs:
           echo "$SSHOUT" | grep -q connexion-ok || { echo "::error::Connexion SSH impossible"; exit 1; }
 
       - name: Inspection du serveur
-        if: github.event.inputs.mode == 'inspect'
-        run: ssh "$VPS_USER@$VPS_HOST" 'bash -s' < deploy/inspect.sh
+        run: ssh "$VPS_USER@$VPS_HOST" 'bash -s' < deploy/inspect.sh 2>&1 | head -60 | while IFS= read -r l; do echo "::notice::$l"; done
 
       - uses: actions/setup-node@v4
         if: github.event.inputs.mode != 'inspect'
@@ -71,7 +70,11 @@ jobs:
 
       - name: Préparation du serveur (nginx + HTTPS, idempotent)
         if: github.event.inputs.mode != 'inspect'
-        run: ssh "$VPS_USER@$VPS_HOST" "DOMAIN=$DOMAIN WEB_ROOT=$WEB_ROOT bash -s" < deploy/setup.sh
+        run: |
+          set -o pipefail
+          ssh "$VPS_USER@$VPS_HOST" "DOMAIN=$DOMAIN WEB_ROOT=$WEB_ROOT bash -s" < deploy/setup.sh 2>&1 | tee /tmp/setup.log
+          RC=${PIPESTATUS[0]}
+          [ $RC -eq 0 ] || { tail -15 /tmp/setup.log | while IFS= read -r l; do echo "::error::$l"; done; exit $RC; }
 
       - name: Publication
         if: github.event.inputs.mode != 'inspect'
