@@ -168,3 +168,18 @@ do $$ begin
   if (select payload->>'question' from private.email_outbox order by id desc limit 1) is distinct from 'Quelle taille ?' then raise exception 'ÉCHEC question absente du payload'; end if;
   raise notice 'ok question dans le payload';
 end $$;
+
+-- contenu écrit : description jointe, réponse par changement de statut avec le dernier commentaire
+update public.profiles set notify_reply = true, notify_my_tasks = true;
+select pg_temp.act('c');
+update public.tasks set description = 'Trois formats' where title = 'Suivi';
+select pg_temp.act('b');
+insert into public.task_comments (task_id, author_id, body) select id, pg_temp.id('b'), 'Taille A4' from public.tasks where title = 'Suivi';
+insert into seen select id from private.email_outbox;
+update public.tasks set status = 'en_cours' where title = 'Suivi';
+do $$ begin
+  if not exists (select 1 from private.email_outbox where kind = 'reply' and payload->>'comment' = 'Taille A4' and payload->>'description' = 'Trois formats' and id not in (select id from seen)) then
+    raise exception 'ÉCHEC réponse sans commentaire ou description : %', (select jsonb_agg(payload) from private.email_outbox where id not in (select id from seen));
+  end if;
+  raise notice 'ok réponse par statut avec le dernier commentaire et la description';
+end $$;
