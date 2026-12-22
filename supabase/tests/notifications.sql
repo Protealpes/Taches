@@ -1,0 +1,100 @@
+\set ON_ERROR_STOP on
+\set QUIET on
+-- a = assignée, b = attendue, c = créatrice/demandeuse, d = compte désactivé
+insert into public.profiles (id, full_name, email, active) values
+  ('00000000-0000-0000-0000-00000000000a','Anne A','a@x.fr',true), ('00000000-0000-0000-0000-00000000000b','Bob B','b@x.fr',true),
+  ('00000000-0000-0000-0000-00000000000c','Chloé C','c@x.fr',true), ('00000000-0000-0000-0000-00000000000d','Dan D','d@x.fr',false);
+create function pg_temp.id(l text) returns uuid language sql as $$ select ('00000000-0000-0000-0000-00000000000' || l)::uuid $$;
+create function pg_temp.act(l text) returns void language sql as $$ select set_config('test.uid', pg_temp.id(l)::text, false) $$;
+-- compare les emails créés depuis le dernier appel : « destinataire:type »
+create temp table seen (id bigint);
+create function pg_temp.expect(label text, want text) returns void language plpgsql as $$
+declare got text;
+begin
+  select coalesce(string_agg(right(recipient_id::text, 1) || ':' || kind, ' ' order by recipient_id, id), '') into got
+    from private.email_outbox where id not in (select id from seen);
+  insert into seen select id from private.email_outbox where id not in (select id from seen);
+  if got <> want then raise exception 'ÉCHEC % : attendu [%], obtenu [%]', label, want, got; end if;
+  raise notice 'ok  %', label;
+end $$;
+create temp table v (u uuid, n uuid);
+insert into v values (gen_random_uuid(), gen_random_uuid());
+
+select pg_temp.act('c');
+insert into public.tasks (id, title, urgent, assignee_id) select u, 'Urgente', true, pg_temp.id('a') from v;
+select pg_temp.expect('urgente assignée : la personne assignée', 'a:assigned');
+insert into public.tasks (title, urgent, assignee_id) values ('Pour moi', true, pg_temp.id('c'));
+select pg_temp.expect('urgente que je m’assigne : aucun email', '');
+insert into public.tasks (title, urgent, assignee_id) values ('Compte désactivé', true, pg_temp.id('d'));
+select pg_temp.expect('compte désactivé : aucun email', '');
+
+select pg_temp.act('a');
+update public.tasks set status = 'en_attente', waiting_on_id = pg_temp.id('b') where id = (select u from v);
+select pg_temp.expect('demande sur une urgente : la personne attendue, et la créatrice', 'b:waiting c:change');
+select pg_temp.act('b');
+insert into public.task_comments (task_id, body) select u, 'Voici' from v;
+select pg_temp.expect('réponse en commentaire : retour au demandeur', 'a:reply c:reply');
+update public.tasks set status = 'en_cours' where id = (select u from v);
+select pg_temp.expect('réponse par changement de statut', 'a:reply c:reply');
+select pg_temp.act('a');
+insert into public.task_comments (task_id, body) select u, 'Merci' from v;
+select pg_temp.expect('commentaire simple', 'c:comment');
+update public.tasks set position = 5 where id = (select u from v);
+select pg_temp.expect('déplacement dans la colonne : aucun email', '');
+update public.tasks set title = 'Urgente 2', description = 'x', due_date = current_date + 1 where id = (select u from v);
+select pg_temp.expect('modification : un seul email', 'c:change');
+update public.tasks set status = 'termine' where id = (select u from v);
+select pg_temp.expect('urgente terminée', 'c:change');
+select pg_temp.act('c');
+update public.tasks set status = 'en_cours', assignee_id = pg_temp.id('b') where id = (select u from v);
+select pg_temp.expect('réassignation', 'a:change b:assigned');
+delete from public.tasks where id = (select u from v);
+select pg_temp.expect('suppression d’une urgente', 'a:deleted b:deleted');
+
+-- tâche normale : rien par défaut, puis selon les réglages
+insert into public.tasks (id, title, assignee_id) select n, 'Normale', pg_temp.id('a') from v;
+insert into public.task_comments (task_id, body) select n, 'Bonjour' from v;
+update public.tasks set due_date = current_date + 3 where id = (select n from v);
+select pg_temp.expect('normale, réglages par défaut : aucun email', '');
+update public.profiles set notify_comment = true, notify_waiting = true;
+insert into public.task_comments (task_id, body) select n, 'Re' from v;
+select pg_temp.expect('normale, commentaires activés', 'a:comment');
+update public.tasks set status = 'en_attente', waiting_on_id = pg_temp.id('b') where id = (select n from v);
+select pg_temp.expect('normale, demande activée, changements désactivés', 'b:waiting');
+update public.tasks set urgent = true where id = (select n from v);
+select pg_temp.expect('devient urgente : toutes les personnes concernées', 'a:urgent b:urgent');
+
+-- retard : une seule fois
+update public.profiles set notify_comment = false, notify_waiting = false;
+insert into seen select id from private.email_outbox;
+set test.uid = '';
+update public.tasks set due_date = current_date - 1 where id = (select n from v);
+insert into seen select id from private.email_outbox;
+select private.queue_overdue(); select private.queue_overdue();
+select pg_temp.expect('retard sur une urgente : une fois par personne', 'a:overdue b:overdue');
+
+-- comme un vrai utilisateur (RLS), et sans accès à la file
+select pg_temp.act('c');
+set role authenticated;
+insert into public.tasks (title, urgent, assignee_id) values ('Via l’app', true, '00000000-0000-0000-0000-00000000000a');
+do $$ begin perform 1 from private.email_outbox; raise exception 'ÉCHEC file lisible'; exception when insufficient_privilege then raise notice 'ok  file illisible par les utilisateurs'; end $$;
+do $$ begin perform public.claim_emails('x'); raise exception 'ÉCHEC claim ouvert'; exception when insufficient_privilege then raise notice 'ok  envoi réservé au serveur'; end $$;
+reset role;
+select pg_temp.expect('création par un utilisateur normal', 'a:assigned');
+
+-- file : réservation, échec puis reprise, mauvais secret
+do $$
+declare s text := (select decrypted_secret from vault.decrypted_secrets); n int; total int; i bigint;
+begin
+  select count(*) into total from private.email_outbox;
+  begin perform public.claim_emails('faux'); raise exception 'ÉCHEC secret'; exception when insufficient_privilege then null; end;
+  select count(*), min(id) into n, i from public.claim_emails(s, 1000);
+  if n <> total then raise exception 'ÉCHEC réservation % / %', n, total; end if;
+  if (select count(*) from public.claim_emails(s, 1000)) <> 0 then raise exception 'ÉCHEC double envoi'; end if;
+  perform public.finish_email(s, i, 'panne');
+  if (select status from private.email_outbox where id = i) <> 'pending' or (select next_attempt_at from private.email_outbox where id = i) <= now() then raise exception 'ÉCHEC reprise'; end if;
+  perform public.finish_email(s, i, null);
+  if (select status from private.email_outbox where id = i) <> 'sent' then raise exception 'ÉCHEC envoyé'; end if;
+  if not exists (select 1 from net.calls) then raise exception 'ÉCHEC réveil'; end if;
+  raise notice 'ok  file d’attente : secret, pas de doublon, reprise';
+end $$;

@@ -101,15 +101,28 @@ export function CategorySelect({ value, onChange, categories }: { value: string 
   )
 }
 
-export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  tone = 'red',
+  disabled,
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  label: ReactNode
+  tone?: 'red' | 'accent'
+  disabled?: boolean
+}) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5 text-sm select-none">
+    <label className={`flex items-center gap-2.5 text-sm select-none ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative h-5 w-9 rounded-full transition ${checked ? 'bg-red-500' : 'bg-zinc-200 dark:bg-zinc-700'}`}
+        className={`relative h-5 w-9 shrink-0 rounded-full transition disabled:cursor-not-allowed ${checked ? (tone === 'red' ? 'bg-red-500' : 'bg-accent') : 'bg-zinc-200 dark:bg-zinc-700'}`}
       >
         <span className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition ${checked ? 'translate-x-4' : ''}`} />
       </button>
