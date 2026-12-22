@@ -1,0 +1,61 @@
+name: Déploiement
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "inspect = afficher l'état du serveur sans rien changer ; deploy = publier"
+        default: deploy
+        type: choice
+        options: [deploy, inspect]
+
+concurrency: deploy
+
+env:
+  VPS_HOST: 2.25.13.104
+  VPS_USER: root
+  DOMAIN: tache.protealpes.info
+  WEB_ROOT: /var/www/tache.protealpes.info
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clé SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Inspection du serveur
+        if: github.event.inputs.mode == 'inspect'
+        run: ssh "$VPS_USER@$VPS_HOST" 'bash -s' < deploy/inspect.sh
+
+      - uses: actions/setup-node@v4
+        if: github.event.inputs.mode != 'inspect'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build
+        if: github.event.inputs.mode != 'inspect'
+        env:
+          VITE_SUPABASE_URL: https://fciapjipqccofznzspnk.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_HuqZPUIWrq3rPNp6l0KjWw_ZqkbqqmD
+        run: npm ci && npm run build
+
+      - name: Préparation du serveur (nginx + HTTPS, idempotent)
+        if: github.event.inputs.mode != 'inspect'
+        run: ssh "$VPS_USER@$VPS_HOST" "DOMAIN=$DOMAIN WEB_ROOT=$WEB_ROOT bash -s" < deploy/setup.sh
+
+      - name: Publication
+        if: github.event.inputs.mode != 'inspect'
+        run: |
+          tar -czf site.tgz -C dist .
+          scp site.tgz "$VPS_USER@$VPS_HOST:/tmp/tache-site.tgz"
+          ssh "$VPS_USER@$VPS_HOST" "set -e; NEW=$WEB_ROOT.new; rm -rf \$NEW; mkdir -p \$NEW; tar -xzf /tmp/tache-site.tgz -C \$NEW; rm -rf $WEB_ROOT.old; [ -d $WEB_ROOT ] && mv $WEB_ROOT $WEB_ROOT.old; mv \$NEW $WEB_ROOT; rm -f /tmp/tache-site.tgz"
