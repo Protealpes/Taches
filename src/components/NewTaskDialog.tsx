@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Flame } from 'lucide-react'
-import type { Status } from '../lib/types'
+import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
 import { inlineIds, pastedFileName, uploadAttachment } from '../lib/attachments'
 import { Modal } from './ui'
@@ -12,12 +12,14 @@ interface Pending extends FileItem {
   inline: boolean
 }
 
-export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: { open: boolean; onClose: () => void; initialStatus: Status; currentUserId: string }) {
-  const { profiles, categories, tasks, createTask } = useData()
+export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: { open: boolean; onClose: () => void; initialColumn: string | null; currentUserId: string }) {
+  const { profiles, categories, tasks, createTask, columns, columnOf } = useData()
   const [urgent, setUrgent] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [status, setStatus] = useState<Status>(initialStatus)
+  const [colId, setColId] = useState<string | null>(initialColumn)
+  const column = columns.find((c) => c.id === colId) ?? columns.find((c) => c.system_status === 'a_faire')
+  const status = column ? statusOf(column) : 'a_faire'
   const [category, setCategory] = useState<string | null>(null)
   const [assignee, setAssignee] = useState<string | null>(currentUserId)
   const [waitingOn, setWaitingOn] = useState<string | null>(null)
@@ -36,7 +38,7 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
       setUrgent(false)
       setTitle('')
       setDescription('')
-      setStatus(initialStatus)
+      setColId(initialColumn)
       setCategory(null)
       setAssignee(currentUserId)
       setWaitingOn(null)
@@ -49,7 +51,7 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
       files.forEach((f) => f.url && URL.revokeObjectURL(f.url))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialStatus, currentUserId])
+  }, [open, initialColumn, currentUserId])
 
   const missing =
     status === 'en_attente' && !waitingOn
@@ -73,12 +75,12 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
     setSaving(true)
     setError(null)
     const id = crypto.randomUUID()
-    const min = Math.min(0, ...tasks.filter((t) => t.status === status).map((t) => t.position))
+    const min = Math.min(0, ...tasks.filter((t) => columnOf(t)?.id === column?.id).map((t) => t.position))
     const created = await createTask({
       id,
       title: title.trim(),
       description: description.trim(),
-      status,
+      ...(column ? columnPatch(column) : { status }),
       urgent,
       category_id: category,
       assignee_id: assignee,
@@ -133,7 +135,7 @@ export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: {
 
         <div>
           <span className="label">Statut</span>
-          <StatusPills value={status} onChange={setStatus} />
+          <StatusPills value={column?.id} onChange={(c) => setColId(c.id)} columns={columns} />
         </div>
 
         {status === 'en_attente' && (

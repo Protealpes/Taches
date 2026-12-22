@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Search, X } from 'lucide-react'
-import type { Category, Profile, Status, Task } from '../lib/types'
-import { STATUSES } from '../lib/constants'
+import type { BoardColumn, Category, Profile, Task } from '../lib/types'
 import { Avatar } from './ui'
 
 const pill = (active: boolean) =>
@@ -11,13 +10,13 @@ const pill = (active: boolean) =>
       : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
   }`
 
-export function StatusPills({ value, onChange }: { value: Status; onChange: (s: Status) => void }) {
+export function StatusPills({ value, onChange, columns }: { value: string | undefined; onChange: (c: BoardColumn) => void; columns: BoardColumn[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {STATUSES.map((s) => (
-        <button type="button" key={s.id} className={pill(value === s.id)} onClick={() => onChange(s.id)}>
-          <span className={`size-1.5 rounded-full ${s.dot}`} />
-          {s.label}
+      {columns.map((s) => (
+        <button type="button" key={s.id} className={pill(value === s.id)} onClick={() => onChange(s)}>
+          <span className="size-1.5 rounded-full" style={{ background: s.color }} />
+          {s.name}
         </button>
       ))}
     </div>

@@ -1,4 +1,4 @@
-import type { Status } from './types'
+import type { BoardColumn, Status } from './types'
 
 export const STATUSES: { id: Status; label: string; dot: string }[] = [
   { id: 'a_faire', label: 'À faire', dot: 'bg-zinc-400' },
@@ -7,6 +7,13 @@ export const STATUSES: { id: Status; label: string; dot: string }[] = [
   { id: 'en_attente', label: 'En attente', dot: 'bg-amber-500' },
   { id: 'termine', label: 'Terminé', dot: 'bg-emerald-500' },
 ]
+
+/** Champs à enregistrer pour placer une tâche dans une colonne. */
+export function columnPatch(c: BoardColumn): { status: Status; column_id: string | null } {
+  return c.system_status ? { status: c.system_status, column_id: null } : { status: c.base_status, column_id: c.id }
+}
+
+export const statusOf = (c: BoardColumn) => c.system_status ?? c.base_status
 
 export const statusLabel = (s: string) => STATUSES.find((x) => x.id === s)?.label ?? s
 

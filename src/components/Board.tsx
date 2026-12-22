@@ -17,8 +17,8 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, arrayMove, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { Plus } from 'lucide-react'
-import type { Status, Task } from '../lib/types'
-import { STATUSES } from '../lib/constants'
+import type { BoardColumn, Status, Task } from '../lib/types'
+import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
 import { SortableTaskCard, TaskCardView } from './TaskCard'
 import { Avatar, Modal } from './ui'
@@ -32,12 +32,13 @@ export interface Filters {
   q: string
 }
 
-function sortColumn(status: Status, list: Task[], nameOf: (id: string | null) => string) {
+function sortColumn(status: Status, list: Task[], nameOf: (id: string | null) => string, custom = false) {
   const sorted = list.slice().sort((a, b) => a.position - b.position)
   // Les tâches urgentes passent toujours en haut ; entre elles, l'ordre reste libre.
   if (status !== 'termine') sorted.sort((a, b) => Number(b.urgent) - Number(a.urgent))
+  if (custom) return sorted
   if (status === 'en_attente') sorted.sort((a, b) => nameOf(a.waiting_on_id).localeCompare(nameOf(b.waiting_on_id), 'fr'))
-  if (status === 'termine') sorted.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
+  if (status === 'termine' && !custom) sorted.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
   return sorted
 }
 
@@ -48,16 +49,16 @@ function positionBetween(before?: Task, after?: Task) {
   return (before.position + after.position) / 2
 }
 
-function Column({ status, children, count, onAdd, target, dragging }: { status: (typeof STATUSES)[number]; children: React.ReactNode; count: number; onAdd: () => void; target: boolean; dragging: boolean }) {
+function Column({ status, children, count, onAdd, target, dragging }: { status: BoardColumn; children: React.ReactNode; count: number; onAdd: () => void; target: boolean; dragging: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${status.id}`, data: { status: status.id } })
   const active = target || isOver
   return (
     <section className="flex w-[290px] shrink-0 flex-col">
       <header className="mb-2.5 flex items-center gap-2 px-1">
-        <span className={`size-2 rounded-full ${status.dot}`} />
-        <h2 className="text-[13px] font-semibold">{status.label}</h2>
+        <span className="size-2 rounded-full" style={{ background: status.color }} />
+        <h2 className="text-[13px] font-semibold">{status.name}</h2>
         <span className="text-xs text-zinc-400 tabular-nums">{count}</span>
-        <button className="btn-ghost ml-auto p-1" onClick={onAdd} aria-label={`Ajouter dans ${status.label}`}>
+        <button className="btn-ghost ml-auto p-1" onClick={onAdd} aria-label={`Ajouter dans ${status.name}`}>
           <Plus size={15} />
         </button>
       </header>
@@ -77,8 +78,8 @@ function Column({ status, children, count, onAdd, target, dragging }: { status: 
   )
 }
 
-export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpen }: { filters: Filters; onOpen: (id: string) => void; onAdd: (s: Status) => void; currentUserId: string; isAdmin: boolean; panelOpen: boolean }) {
-  const { tasks, profiles, profileById, updateTask, trashTask } = useData()
+export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpen }: { filters: Filters; onOpen: (id: string) => void; onAdd: (columnId: string) => void; currentUserId: string; isAdmin: boolean; panelOpen: boolean }) {
+  const { tasks, profiles, profileById, updateTask, trashTask, columns: boardColumns, columnOf } = useData()
   const [hovered, setHovered] = useState<string | null>(null)
   const canTrash = (t: Task) => isAdmin || t.created_by === currentUserId
 
@@ -121,23 +122,26 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
   }, [tasks, filters, currentUserId])
 
   const columns = useMemo(() => {
-    const map = new Map<Status, Task[]>()
-    for (const s of STATUSES) map.set(s.id, sortColumn(s.id, visible.filter((t) => t.status === s.id), nameOf))
+    const map = new Map<string, Task[]>()
+    for (const c of boardColumns) map.set(c.id, [])
+    for (const t of visible) map.get(columnOf(t)?.id ?? '')?.push(t)
+    for (const c of boardColumns) map.set(c.id, sortColumn(c.system_status ?? statusOf(c), map.get(c.id)!, nameOf, !c.system_status))
     return map
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, profileById])
+  }, [visible, profileById, boardColumns, columnOf])
+  const colById = useMemo(() => new Map(boardColumns.map((c) => [c.id, c])), [boardColumns])
 
   const activeTask = activeId ? tasks.find((t) => t.id === activeId) : undefined
 
   // Pendant un glisser, ordre provisoire des colonnes : les autres cartes se décalent en direct.
-  const [order, setOrder] = useState<Record<Status, string[]> | null>(null)
+  const [order, setOrder] = useState<Record<string, string[]> | null>(null)
   const byId = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks])
   const display = useMemo(() => {
     if (!order) return columns
-    const map = new Map<Status, Task[]>()
-    for (const s of STATUSES) map.set(s.id, order[s.id].map((id) => byId.get(id)!).filter(Boolean))
+    const map = new Map<string, Task[]>()
+    for (const c of boardColumns) map.set(c.id, (order[c.id] ?? []).map((id) => byId.get(id)!).filter(Boolean))
     return map
-  }, [order, columns, byId])
+  }, [order, columns, byId, boardColumns])
 
   const orderRef = useRef(order)
   orderRef.current = order
@@ -145,7 +149,7 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
   const collision: CollisionDetection = (args) => {
     const col = pointerWithin(args).find((c) => String(c.id).startsWith('col:'))
     if (col) {
-      const ids = new Set(orderRef.current?.[String(col.id).slice(4) as Status] ?? [])
+      const ids = new Set(orderRef.current?.[String(col.id).slice(4)] ?? [])
       const inCol = args.droppableContainers.filter((c) => ids.has(String(c.id)))
       if (inCol.length) {
         const hit = closestCenter({ ...args, droppableContainers: inCol })
@@ -156,15 +160,15 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     return closestCorners(args)
   }
 
-  function containerOf(id: string, o: Record<Status, string[]>): Status | undefined {
-    if (id.startsWith('col:')) return id.slice(4) as Status
-    return STATUSES.find((s) => o[s.id].includes(id))?.id
+  function containerOf(id: string, o: Record<string, string[]>): string | undefined {
+    if (id.startsWith('col:')) return id.slice(4)
+    return Object.keys(o).find((k) => o[k].includes(id))
   }
 
   function onDragStart(e: DragStartEvent) {
     setActiveId(String(e.active.id))
-    const o = {} as Record<Status, string[]>
-    for (const s of STATUSES) o[s.id] = (columns.get(s.id) ?? []).map((t) => t.id)
+    const o: Record<string, string[]> = {}
+    for (const c of boardColumns) o[c.id] = (columns.get(c.id) ?? []).map((t) => t.id)
     setOrder(o)
   }
 
@@ -206,8 +210,10 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     const task = tasks.find((t) => t.id === active.id)
     if (!over || !o || !task) return
     const activeKey = String(active.id)
-    const target = containerOf(activeKey, o)
-    if (!target) return
+    const targetCol = colById.get(containerOf(activeKey, o) ?? '')
+    if (!targetCol) return
+    const target = targetCol.id
+    const targetStatus = statusOf(targetCol)
     let ids = o[target]
     const overKey = String(over.id)
     if (!overKey.startsWith('col:') && overKey !== activeKey && ids.includes(overKey)) {
@@ -215,30 +221,30 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     }
     const list = ids.filter((id) => id !== activeKey).map((id) => byId.get(id)!)
     let index = ids.indexOf(activeKey)
-    if (target !== 'termine') {
+    if (targetStatus !== 'termine') {
       // Une tâche urgente reste au-dessus des autres, une tâche normale en dessous des urgentes.
       const urgentCount = list.filter((t) => t.urgent).length
       index = task.urgent ? Math.min(index, urgentCount) : Math.max(index, urgentCount)
     }
     const position = positionBetween(list[index - 1], list[index])
 
-    if (target === 'en_attente' && task.status !== 'en_attente') {
+    if (targetCol.system_status === 'en_attente' && task.status !== 'en_attente') {
       setWaitPerson(null)
       setPendingWait({ id: task.id, position })
       return
     }
-    if (target === 'besoin_infos' && task.status !== 'besoin_infos') {
+    if (targetCol.system_status === 'besoin_infos' && task.status !== 'besoin_infos') {
       setInfo({ info_from_id: null, info_from_company: null })
       setPendingInfo({ id: task.id, position })
       return
     }
-    if (target === task.status && Math.abs(position - task.position) < 1e-9) return
-    updateTask(task.id, { status: target, position })
+    if (target === columnOf(task)?.id && Math.abs(position - task.position) < 1e-9) return
+    updateTask(task.id, { ...columnPatch(targetCol), position })
   }
 
-  function renderColumn(status: Status) {
-    const list = display.get(status) ?? []
-    if (status !== 'en_attente') return list.map((t) => <SortableTaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} onTrash={canTrash(t) ? () => trashTask(t.id) : undefined} onHover={(h) => setHovered((cur) => (h ? t.id : cur === t.id ? null : cur))} />)
+  function renderColumn(col: BoardColumn) {
+    const list = display.get(col.id) ?? []
+    if (col.system_status !== 'en_attente') return list.map((t) => <SortableTaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} onTrash={canTrash(t) ? () => trashTask(t.id) : undefined} onHover={(h) => setHovered((cur) => (h ? t.id : cur === t.id ? null : cur))} />)
     // Colonne « En attente » : regroupée par personne attendue
     const groups: { id: string | null; items: Task[] }[] = []
     for (const t of list) {
@@ -264,12 +270,12 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     <>
       <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
         <div className="flex h-full gap-4 overflow-x-auto px-6 pb-6">
-          {STATUSES.map((s) => {
+          {boardColumns.map((s) => {
             const list = display.get(s.id) ?? []
             return (
               <Column key={s.id} status={s} count={list.length} onAdd={() => onAdd(s.id)} dragging={!!activeId} target={!!activeId && !!order && containerOf(activeId, order) === s.id}>
                 <SortableContext items={list.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-                  {renderColumn(s.id)}
+                  {renderColumn(s)}
                 </SortableContext>
                 {list.length === 0 && <p className="px-2 py-6 text-center text-xs text-zinc-400">Aucune tâche</p>}
               </Column>

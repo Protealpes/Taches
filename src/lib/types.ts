@@ -24,6 +24,17 @@ export interface Category {
   position: number
 }
 
+export interface BoardColumn {
+  id: string
+  name: string
+  color: string
+  position: number
+  /** Colonne de base liée à un statut ; null = colonne créée par un admin */
+  system_status: Status | null
+  /** Statut appliqué aux tâches d'une colonne créée */
+  base_status: Status
+}
+
 export interface Task {
   id: string
   title: string
@@ -36,6 +47,7 @@ export interface Task {
   info_from_company: string | null
   created_by: string | null
   category_id: string | null
+  column_id: string | null
   due_date: string | null
   position: number
   completed_at: string | null

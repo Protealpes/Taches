@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Flame, RotateCcw, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import type { Activity, Comment, Status, Task } from '../lib/types'
-import { formatDateTime, statusLabel } from '../lib/constants'
+import type { Activity, BoardColumn, Comment, Task } from '../lib/types'
+import { columnPatch, formatDateTime, statusLabel } from '../lib/constants'
 import { useData } from '../lib/data'
 import { useAuth } from '../lib/auth'
 import { Avatar, UrgentBadge } from './ui'
@@ -14,7 +14,7 @@ import { AttachmentList, DescriptionEditor, DescriptionView } from './Descriptio
 type Entry = { type: 'comment'; at: string; c: Comment } | { type: 'activity'; at: string; a: Activity }
 
 export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => void }) {
-  const { tasks, profiles, categories, profileById, categoryById, updateTask, trashTask } = useData()
+  const { tasks, profiles, categories, profileById, categoryById, updateTask, trashTask, columns, columnOf } = useData()
   const { profile } = useAuth()
   const task = tasks.find((t) => t.id === taskId)
   const [title, setTitle] = useState('')
@@ -98,7 +98,8 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
   const canDelete = profile?.role === 'admin' || task.created_by === profile?.id
   const save = (patch: Partial<Task>) => updateTask(task.id, patch)
 
-  function changeStatus(s: Status) {
+  function changeStatus(c: BoardColumn) {
+    const s = c.system_status
     setAskWaiting(false)
     setAskInfo(false)
     if (s === 'en_attente' && task!.status !== 'en_attente') {
@@ -110,7 +111,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
       setAskInfo(true)
       return
     }
-    save({ status: s })
+    save(columnPatch(c))
   }
 
   async function addFiles(list: File[], inline: boolean) {
@@ -240,7 +241,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
 
             <div>
               <span className="label">Statut</span>
-              <StatusPills value={askWaiting ? 'en_attente' : askInfo ? 'besoin_infos' : task.status} onChange={changeStatus} />
+              <StatusPills value={(askWaiting ? columns.find((c) => c.system_status === 'en_attente') : askInfo ? columns.find((c) => c.system_status === 'besoin_infos') : columnOf(task))?.id} onChange={changeStatus} columns={columns} />
             </div>
 
             {(task.status === 'en_attente' || askWaiting) && (

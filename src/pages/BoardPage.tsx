@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Archive, Plus, Search } from 'lucide-react'
-import type { Status } from '../lib/types'
 import { useData } from '../lib/data'
 import { useAuth } from '../lib/auth'
 import { Board, type Filters } from '../components/Board'
@@ -16,7 +15,7 @@ export function BoardPage() {
   const [params, setParams] = useSearchParams()
   const openId = params.get('tache')
   const setOpenId = useCallback((id: string | null) => setParams(id ? { tache: id } : {}, { replace: true }), [setParams])
-  const [newStatus, setNewStatus] = useState<Status | null>(null)
+  const [newStatus, setNewStatus] = useState<string | false>(false)
   const search = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -31,7 +30,7 @@ export function BoardPage() {
       }
       if (e.key === 'c' || e.key === 'n') {
         e.preventDefault()
-        setNewStatus('a_faire')
+        setNewStatus('')
       } else if (e.key === '/') {
         e.preventDefault()
         search.current?.focus()
@@ -113,7 +112,7 @@ export function BoardPage() {
             {waitingOnMe} tâche{waitingOnMe > 1 ? 's' : ''} attend{waitingOnMe > 1 ? 'ent' : ''} ton retour
           </span>
         )}
-        <button className="btn-primary ml-auto" onClick={() => setNewStatus('a_faire')}>
+        <button className="btn-primary ml-auto" onClick={() => setNewStatus('')}>
           <Plus size={15} /> Nouvelle tâche <span className="ml-1 rounded bg-white/15 px-1 font-mono text-[10px] dark:bg-zinc-900/10">C</span>
         </button>
       </div>
@@ -121,10 +120,10 @@ export function BoardPage() {
         {loading ? (
           <p className="px-6 text-sm text-zinc-500">Chargement…</p>
         ) : (
-          <Board filters={filters} onOpen={setOpenId} onAdd={setNewStatus} currentUserId={profile.id} isAdmin={profile.role === 'admin'} panelOpen={!!openId || !!newStatus} />
+          <Board filters={filters} onOpen={setOpenId} onAdd={setNewStatus} currentUserId={profile.id} isAdmin={profile.role === 'admin'} panelOpen={!!openId || newStatus !== false} />
         )}
       </div>
-      <NewTaskDialog open={!!newStatus} onClose={() => setNewStatus(null)} initialStatus={newStatus ?? 'a_faire'} currentUserId={profile.id} />
+      <NewTaskDialog open={newStatus !== false} onClose={() => setNewStatus(false)} initialColumn={newStatus || null} currentUserId={profile.id} />
       {openId && <TaskPanel taskId={openId} onClose={closePanel} />}
     </div>
   )
