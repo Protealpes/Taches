@@ -43,9 +43,14 @@ jobs:
 
       - name: Connexion au VPS
         run: |
-          for i in 1 2 3; do ssh-keyscan -T 15 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ] && break; sleep 5; done
-          [ -s ~/.ssh/known_hosts ] || { echo "::error::Port SSH du VPS injoignable depuis GitHub (pare-feu ?)"; exit 1; }
-          ssh -o BatchMode=yes "$VPS_USER@$VPS_HOST" true || { echo "::error::Clé refusée par le VPS"; exit 1; }
+          OUT=$(timeout 20 bash -c "echo > /dev/tcp/$VPS_HOST/22" 2>&1 && echo "tcp ok" || echo "tcp KO")
+          echo "::warning::Test TCP 22 : $OUT"
+          KS=$(ssh-keyscan -T 15 "$VPS_HOST" 2>&1 | tr '\n' ' ' | cut -c1-300)
+          echo "::warning::ssh-keyscan : $KS"
+          ssh-keyscan -T 15 "$VPS_HOST" 2>/dev/null >> ~/.ssh/known_hosts || true
+          SSHOUT=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" 'echo connexion-ok' 2>&1 | tr '\n' ' ' | cut -c1-300)
+          echo "::warning::ssh : $SSHOUT"
+          echo "$SSHOUT" | grep -q connexion-ok || { echo "::error::Connexion SSH impossible"; exit 1; }
 
       - name: Inspection du serveur
         if: github.event.inputs.mode == 'inspect'
