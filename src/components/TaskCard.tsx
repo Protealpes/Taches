@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { CalendarDays, CheckCircle2, MessageSquare } from 'lucide-react'
+import { Building2, CalendarDays, CheckCircle2, MessageSquare } from 'lucide-react'
 import type { Task } from '../lib/types'
 import { useData } from '../lib/data'
 import { Avatar, CategoryBadge, UrgentBadge } from './ui'
@@ -30,6 +30,12 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
         {done && <CheckCircle2 size={13} className="mr-1 -mt-0.5 inline text-emerald-500" />}
         {task.title}
       </p>
+      {task.status === 'besoin_infos' && (task.info_from_id || task.info_from_company) && (
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-violet-700 dark:text-violet-400">
+          {task.info_from_company ? <Building2 size={12} /> : <Avatar profile={profileById.get(task.info_from_id!)} size={16} />}
+          Infos demandées à {task.info_from_company ?? profileById.get(task.info_from_id!)?.full_name}
+        </p>
+      )}
       {(assignee || task.due_date || !!commentCount) && (
         <div className="mt-2.5 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
           {task.due_date && (

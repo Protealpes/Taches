@@ -32,6 +32,8 @@ export interface Task {
   urgent: boolean
   assignee_id: string | null
   waiting_on_id: string | null
+  info_from_id: string | null
+  info_from_company: string | null
   created_by: string | null
   category_id: string | null
   due_date: string | null
@@ -56,5 +58,17 @@ export interface Activity {
   kind: string
   from_value: string | null
   to_value: string | null
+  created_at: string
+}
+
+export interface Attachment {
+  id: string
+  task_id: string
+  path: string
+  name: string
+  mime: string | null
+  size: number | null
+  inline: boolean
+  uploaded_by: string | null
   created_at: string
 }

@@ -17,7 +17,8 @@ import type { Status, Task } from '../lib/types'
 import { STATUSES } from '../lib/constants'
 import { useData } from '../lib/data'
 import { SortableTaskCard, TaskCardView } from './TaskCard'
-import { Avatar, Modal, PersonSelect } from './ui'
+import { Avatar, Modal } from './ui'
+import { InfoFromPicker, PersonPicker, rememberCompany, useSuggestedPeople } from './pickers'
 
 export interface Filters {
   mine: boolean
@@ -68,6 +69,10 @@ export function Board({ filters, onOpen, onAdd, currentUserId }: { filters: Filt
   const [activeId, setActiveId] = useState<string | null>(null)
   const [pendingWait, setPendingWait] = useState<{ id: string; position: number } | null>(null)
   const [waitPerson, setWaitPerson] = useState<string | null>(null)
+  const [pendingInfo, setPendingInfo] = useState<{ id: string; position: number } | null>(null)
+  const [info, setInfo] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
+  const suggestedWaiting = useSuggestedPeople(tasks, profiles, currentUserId, 'waiting_on_id')
+  const suggestedPeople = useSuggestedPeople(tasks, profiles, currentUserId, 'assignee_id')
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const nameOf = (id: string | null) => (id ? profileById.get(id)?.full_name ?? '' : '')
@@ -121,6 +126,11 @@ export function Board({ filters, onOpen, onAdd, currentUserId }: { filters: Filt
     if (target === 'en_attente' && task.status !== 'en_attente') {
       setWaitPerson(null)
       setPendingWait({ id: task.id, position })
+      return
+    }
+    if (target === 'besoin_infos' && task.status !== 'besoin_infos') {
+      setInfo({ info_from_id: null, info_from_company: null })
+      setPendingInfo({ id: task.id, position })
       return
     }
     if (target === task.status && Math.abs(position - task.position) < 1e-9) return
@@ -181,13 +191,37 @@ export function Board({ filters, onOpen, onAdd, currentUserId }: { filters: Filt
           className="space-y-4"
         >
           <p className="text-sm text-zinc-500">Choisis la personne dont on attend le retour pour cette tâche.</p>
-          <PersonSelect autoFocus value={waitPerson} onChange={setWaitPerson} profiles={profiles} placeholder="Choisir une personne" />
+          <PersonPicker autoFocus value={waitPerson} onChange={setWaitPerson} profiles={profiles} suggested={suggestedWaiting} allowNone={false} />
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-ghost" onClick={() => setPendingWait(null)}>
               Annuler
             </button>
             <button className="btn-primary" disabled={!waitPerson}>
               Mettre en attente
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={!!pendingInfo} onClose={() => setPendingInfo(null)} title="À qui demandes-tu l’info ?">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            const company = info.info_from_company?.trim() || null
+            if (!pendingInfo || (!info.info_from_id && !company)) return
+            rememberCompany(company)
+            await updateTask(pendingInfo.id, { status: 'besoin_infos', info_from_id: info.info_from_id, info_from_company: company, position: pendingInfo.position })
+            setPendingInfo(null)
+          }}
+          className="space-y-4"
+        >
+          <InfoFromPicker personId={info.info_from_id} company={info.info_from_company} onChange={setInfo} profiles={profiles} suggested={suggestedPeople} tasks={tasks} />
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-ghost" onClick={() => setPendingInfo(null)}>
+              Annuler
+            </button>
+            <button className="btn-primary" disabled={!info.info_from_id && !info.info_from_company?.trim()}>
+              Valider
             </button>
           </div>
         </form>

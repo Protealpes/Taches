@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, RotateCcw, Trash2, X } from 'lucide-react'
+import { CheckCircle2, Flame, RotateCcw, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Activity, Comment, Status, Task } from '../lib/types'
-import { STATUSES, formatDateTime, statusLabel } from '../lib/constants'
+import { formatDateTime, statusLabel } from '../lib/constants'
 import { useData } from '../lib/data'
 import { useAuth } from '../lib/auth'
-import { Avatar, CategorySelect, PersonSelect, Toggle, UrgentBadge } from './ui'
+import { Avatar, UrgentBadge } from './ui'
+import type { Attachment } from '../lib/types'
+import { deleteAttachment, deleteTaskFiles, pastedFileName, signedUrls, uploadAttachment } from '../lib/attachments'
+import { CategoryChips, InfoFromPicker, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { AttachmentList, DescriptionEditor, DescriptionView } from './Description'
 
 type Entry = { type: 'comment'; at: string; c: Comment } | { type: 'activity'; at: string; a: Activity }
 
@@ -18,6 +22,34 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
   const [comments, setComments] = useState<Comment[]>([])
   const [activity, setActivity] = useState<Activity[]>([])
   const [newComment, setNewComment] = useState('')
+  const [askInfo, setAskInfo] = useState(false)
+  const [infoDraft, setInfoDraft] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
+  const [attachments, setAttachments] = useState<Attachment[]>([])
+  const [urls, setUrls] = useState<Record<string, string>>({})
+  const [editingDesc, setEditingDesc] = useState(false)
+  const [fileError, setFileError] = useState<string | null>(null)
+  const suggestedAssignees = useSuggestedPeople(tasks, profiles, profile?.id ?? '', 'assignee_id')
+  const suggestedWaiting = useSuggestedPeople(tasks, profiles, profile?.id ?? '', 'waiting_on_id')
+
+  useEffect(() => {
+    let alive = true
+    async function loadFiles() {
+      const { data } = await supabase.from('task_attachments').select('*').eq('task_id', taskId).order('created_at')
+      if (!alive || !data) return
+      setAttachments(data as Attachment[])
+      const u = await signedUrls(data as Attachment[])
+      if (alive) setUrls(u)
+    }
+    loadFiles()
+    const ch = supabase
+      .channel(`files:${taskId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'task_attachments', filter: `task_id=eq.${taskId}` }, loadFiles)
+      .subscribe()
+    return () => {
+      alive = false
+      supabase.removeChannel(ch)
+    }
+  }, [taskId])
   const [askWaiting, setAskWaiting] = useState(false)
 
   useEffect(() => {
@@ -61,12 +93,35 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
   const save = (patch: Partial<Task>) => updateTask(task.id, patch)
 
   function changeStatus(s: Status) {
-    if (s === 'en_attente' && !task!.waiting_on_id) {
+    setAskWaiting(false)
+    setAskInfo(false)
+    if (s === 'en_attente' && task!.status !== 'en_attente') {
       setAskWaiting(true)
       return
     }
-    setAskWaiting(false)
+    if (s === 'besoin_infos' && task!.status !== 'besoin_infos') {
+      setInfoDraft({ info_from_id: null, info_from_company: null })
+      setAskInfo(true)
+      return
+    }
     save({ status: s })
+  }
+
+  async function addFiles(list: File[], inline: boolean) {
+    setFileError(null)
+    const out: { id: string; name: string }[] = []
+    for (const f of list) {
+      try {
+        const a = await uploadAttachment(task!.id, f, { inline, name: inline ? pastedFileName(f) : f.name })
+        out.push({ id: a.id, name: a.name })
+        setAttachments((l) => [...l, a])
+        const u = await signedUrls([a])
+        setUrls((m) => ({ ...m, ...u }))
+      } catch (err) {
+        setFileError((err as Error).message)
+      }
+    }
+    return out
   }
 
   async function addComment(e: React.FormEvent) {
@@ -89,6 +144,10 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
         return `a déplacé de « ${statusLabel(a.from_value ?? '')} » vers « ${statusLabel(a.to_value ?? '')} »`
       case 'assignee':
         return `a assigné à ${who(a.to_value)}`
+      case 'info_from':
+        return `a demandé des infos à ${who(a.to_value)}`
+      case 'info_from_company':
+        return `a demandé des infos à ${a.to_value}`
       case 'waiting_on':
         return `attend le retour de ${who(a.to_value)}`
       case 'urgent':
@@ -134,7 +193,9 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
                 className="btn-ghost p-1.5 hover:text-red-600"
                 title="Supprimer"
                 onClick={async () => {
-                  if (confirm('Supprimer définitivement cette tâche ?') && (await deleteTask(task.id))) onClose()
+                  if (!confirm('Supprimer définitivement cette tâche ?')) return
+                  await deleteTaskFiles(task.id)
+                  if (await deleteTask(task.id)) onClose()
                 }}
               >
                 <Trash2 size={16} />
@@ -156,62 +217,139 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
               onBlur={() => title.trim() && title !== task.title && save({ title: title.trim() })}
             />
 
-            <dl className="grid grid-cols-[120px_1fr] items-center gap-x-4 gap-y-2.5 text-sm">
-              <dt className="text-zinc-500">Statut</dt>
-              <dd>
-                <select className="input py-1.5" value={askWaiting ? 'en_attente' : task.status} onChange={(e) => changeStatus(e.target.value as Status)}>
-                  {STATUSES.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </dd>
-              {(task.status === 'en_attente' || askWaiting) && (
-                <>
-                  <dt className="font-medium text-amber-700 dark:text-amber-400">En attente de</dt>
-                  <dd>
-                    <PersonSelect
-                      autoFocus={askWaiting}
-                      value={task.waiting_on_id}
-                      onChange={(id) => {
-                        if (!id) return
-                        setAskWaiting(false)
-                        save({ status: 'en_attente', waiting_on_id: id })
-                      }}
-                      profiles={profiles}
-                      placeholder="Choisir la personne attendue"
-                    />
-                  </dd>
-                </>
-              )}
-              <dt className="text-zinc-500">Assignée à</dt>
-              <dd>
-                <PersonSelect value={task.assignee_id} onChange={(id) => save({ assignee_id: id })} profiles={profiles} placeholder="Personne" />
-              </dd>
-              <dt className="text-zinc-500">Catégorie</dt>
-              <dd>
-                <CategorySelect value={task.category_id} onChange={(id) => save({ category_id: id })} categories={categories} />
-              </dd>
-              <dt className="text-zinc-500">Échéance</dt>
-              <dd>
-                <input type="date" className="input py-1.5" value={task.due_date ?? ''} onChange={(e) => save({ due_date: e.target.value || null })} />
-              </dd>
-              <dt className="text-zinc-500">Priorité</dt>
-              <dd>
-                <Toggle checked={task.urgent} onChange={(v) => save({ urgent: v })} label={task.urgent ? <UrgentBadge /> : <span className="text-zinc-500">Normale</span>} />
-              </dd>
-            </dl>
+            <button
+              type="button"
+              onClick={() => save({ urgent: !task.urgent })}
+              className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-sm font-medium transition ${
+                task.urgent
+                  ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-400'
+                  : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 dark:border-zinc-800'
+              }`}
+            >
+              <Flame size={16} className={task.urgent ? 'text-red-500' : ''} />
+              {task.urgent ? 'Urgent' : 'Marquer comme urgent'}
+              <span className={`ml-auto h-5 w-9 rounded-full p-0.5 transition ${task.urgent ? 'bg-red-500' : 'bg-zinc-200 dark:bg-zinc-700'}`}>
+                <span className={`block size-4 rounded-full bg-white shadow transition ${task.urgent ? 'translate-x-4' : ''}`} />
+              </span>
+            </button>
+
+            <div>
+              <span className="label">Statut</span>
+              <StatusPills value={askWaiting ? 'en_attente' : askInfo ? 'besoin_infos' : task.status} onChange={changeStatus} />
+            </div>
+
+            {(task.status === 'en_attente' || askWaiting) && (
+              <div className="rounded-lg bg-amber-50/70 p-3 dark:bg-amber-500/5">
+                <span className="label text-amber-700 dark:text-amber-400">En attente de{askWaiting && ' (choisis une personne pour valider)'}</span>
+                <PersonPicker
+                  autoFocus={askWaiting}
+                  value={askWaiting ? null : task.waiting_on_id}
+                  onChange={(id) => {
+                    if (!id) return
+                    setAskWaiting(false)
+                    save({ status: 'en_attente', waiting_on_id: id })
+                  }}
+                  profiles={profiles}
+                  suggested={suggestedWaiting}
+                  allowNone={false}
+                />
+              </div>
+            )}
+
+            {(task.status === 'besoin_infos' || askInfo) && (
+              <div className="rounded-lg bg-violet-50/70 p-3 dark:bg-violet-500/5">
+                <span className="label text-violet-700 dark:text-violet-400">Infos demandées à</span>
+                <InfoFromPicker
+                  personId={askInfo ? infoDraft.info_from_id : task.info_from_id}
+                  company={askInfo ? infoDraft.info_from_company : task.info_from_company}
+                  profiles={profiles}
+                  suggested={suggestedAssignees}
+                  tasks={tasks}
+                  onChange={(v) => {
+                    if (askInfo) {
+                      setInfoDraft(v)
+                      if (v.info_from_id) {
+                        setAskInfo(false)
+                        save({ status: 'besoin_infos', ...v })
+                      }
+                    } else if (v.info_from_id || v.info_from_company?.trim()) {
+                      save(v)
+                    }
+                  }}
+                />
+                {askInfo && infoDraft.info_from_company?.trim() && (
+                  <button
+                    type="button"
+                    className="btn-primary mt-2 py-1.5 text-xs"
+                    onClick={() => {
+                      rememberCompany(infoDraft.info_from_company)
+                      setAskInfo(false)
+                      save({ status: 'besoin_infos', info_from_id: null, info_from_company: infoDraft.info_from_company!.trim() })
+                    }}
+                  >
+                    Valider
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div>
+              <span className="label">Catégorie</span>
+              <CategoryChips value={task.category_id} onChange={(id) => save({ category_id: id })} categories={categories} />
+            </div>
+
+            <div>
+              <span className="label">Assignée à</span>
+              <PersonPicker value={task.assignee_id} onChange={(id) => save({ assignee_id: id })} profiles={profiles} suggested={suggestedAssignees} />
+            </div>
+
+            <div className="w-44">
+              <span className="label">Échéance</span>
+              <input type="date" className="input py-1.5" value={task.due_date ?? ''} onChange={(e) => save({ due_date: e.target.value || null })} />
+            </div>
 
             <div>
               <span className="label">Description</span>
-              <textarea
-                className="input min-h-28 resize-y"
-                placeholder="Ajouter des détails…"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                onBlur={() => description !== task.description && save({ description })}
+              {editingDesc ? (
+                <DescriptionEditor
+                  autoFocus
+                  value={description}
+                  onChange={setDescription}
+                  onImages={(list) => addFiles(list, true)}
+                  onBlur={() => {
+                    setEditingDesc(false)
+                    if (description !== task.description) save({ description })
+                  }}
+                />
+              ) : (
+                <div
+                  className="-mx-2 min-h-12 cursor-text rounded-lg px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                  onClick={() => setEditingDesc(true)}
+                  title="Cliquer pour modifier"
+                >
+                  <DescriptionView text={description} urls={urls} placeholder="Ajouter des détails… (tu peux coller des images)" />
+                </div>
+              )}
+            </div>
+
+            <div>
+              <span className="label">Pièces jointes</span>
+              <AttachmentList
+                items={attachments.filter((a) => !a.inline).map((a) => ({ ...a, url: urls[a.id] }))}
+                onAdd={(list) => addFiles(list, false)}
+                canRemove={(id) => profile?.role === 'admin' || attachments.find((a) => a.id === id)?.uploaded_by === profile?.id}
+                onRemove={async (id) => {
+                  const a = attachments.find((x) => x.id === id)
+                  if (!a || !confirm(`Supprimer « ${a.name} » ?`)) return
+                  try {
+                    await deleteAttachment(a)
+                    setAttachments((l) => l.filter((x) => x.id !== id))
+                  } catch (err) {
+                    setFileError((err as Error).message)
+                  }
+                }}
               />
+              {fileError && <p className="mt-2 text-xs text-red-600">{fileError}</p>}
             </div>
 
             <p className="text-xs text-zinc-400">

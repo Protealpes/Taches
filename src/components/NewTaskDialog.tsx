@@ -1,101 +1,201 @@
 import { useEffect, useState } from 'react'
+import { Flame } from 'lucide-react'
 import type { Status } from '../lib/types'
-import { STATUSES } from '../lib/constants'
 import { useData } from '../lib/data'
-import { CategorySelect, Modal, PersonSelect, Toggle, UrgentBadge } from './ui'
+import { inlineIds, pastedFileName, uploadAttachment } from '../lib/attachments'
+import { Modal } from './ui'
+import { CategoryChips, InfoFromPicker, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { AttachmentList, DescriptionEditor, DescriptionView, type FileItem } from './Description'
+
+interface Pending extends FileItem {
+  file: File
+  inline: boolean
+}
 
 export function NewTaskDialog({ open, onClose, initialStatus, currentUserId }: { open: boolean; onClose: () => void; initialStatus: Status; currentUserId: string }) {
   const { profiles, categories, tasks, createTask } = useData()
+  const [urgent, setUrgent] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [status, setStatus] = useState<Status>(initialStatus)
+  const [category, setCategory] = useState<string | null>(null)
   const [assignee, setAssignee] = useState<string | null>(currentUserId)
   const [waitingOn, setWaitingOn] = useState<string | null>(null)
-  const [category, setCategory] = useState<string | null>(null)
-  const [urgent, setUrgent] = useState(false)
+  const [info, setInfo] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
   const [due, setDue] = useState('')
+  const [files, setFiles] = useState<Pending[]>([])
+  const [preview, setPreview] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const suggestedAssignees = useSuggestedPeople(tasks, profiles, currentUserId, 'assignee_id')
+  const suggestedWaiting = useSuggestedPeople(tasks, profiles, currentUserId, 'waiting_on_id')
 
   useEffect(() => {
     if (open) {
+      setUrgent(false)
       setTitle('')
       setDescription('')
       setStatus(initialStatus)
+      setCategory(null)
       setAssignee(currentUserId)
       setWaitingOn(null)
-      setCategory(null)
-      setUrgent(false)
+      setInfo({ info_from_id: null, info_from_company: null })
       setDue('')
+      setFiles([])
+      setPreview(false)
+      setError(null)
+    } else {
+      files.forEach((f) => f.url && URL.revokeObjectURL(f.url))
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialStatus, currentUserId])
 
-  const needsWaiting = status === 'en_attente' && !waitingOn
+  const missing =
+    status === 'en_attente' && !waitingOn
+      ? 'Choisis la personne attendue'
+      : status === 'besoin_infos' && !info.info_from_id && !info.info_from_company?.trim()
+        ? 'Indique à qui tu demandes l’info'
+        : null
+
+  function addFiles(list: File[], inline: boolean) {
+    const items = list.map((file) => {
+      const name = inline ? pastedFileName(file) : file.name
+      return { id: crypto.randomUUID(), name, size: file.size, mime: file.type, url: URL.createObjectURL(file), file, inline }
+    })
+    setFiles((f) => [...f, ...items])
+    return items
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!title.trim() || needsWaiting) return
+    if (!title.trim() || missing) return
     setSaving(true)
+    setError(null)
+    const id = crypto.randomUUID()
     const min = Math.min(0, ...tasks.filter((t) => t.status === status).map((t) => t.position))
-    const ok = await createTask({
+    const created = await createTask({
+      id,
       title: title.trim(),
       description: description.trim(),
       status,
+      urgent,
+      category_id: category,
       assignee_id: assignee,
       waiting_on_id: status === 'en_attente' ? waitingOn : null,
-      category_id: category,
-      urgent,
+      info_from_id: status === 'besoin_infos' ? info.info_from_id : null,
+      info_from_company: status === 'besoin_infos' ? info.info_from_company?.trim() || null : null,
       due_date: due || null,
       position: min - 1024,
     })
+    if (!created) {
+      setSaving(false)
+      return
+    }
+    rememberCompany(info.info_from_company)
+    const used = inlineIds(description)
+    const failures: string[] = []
+    for (const f of files.filter((f) => !f.inline || used.has(f.id))) {
+      try {
+        await uploadAttachment(id, f.file, { id: f.id, inline: f.inline, name: f.name })
+      } catch (err) {
+        failures.push((err as Error).message)
+      }
+    }
     setSaving(false)
-    if (ok) onClose()
+    if (failures.length) setError(`Tâche créée, mais ${failures.length} fichier(s) non envoyé(s) : ${failures.join(', ')}`)
+    else onClose()
   }
 
+  const attachments = files.filter((f) => !f.inline)
+  const urls = Object.fromEntries(files.map((f) => [f.id, f.url!]))
+
   return (
-    <Modal open={open} onClose={onClose} title="Nouvelle tâche" width="max-w-lg">
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open={open} onClose={onClose} title="Nouvelle tâche" width="max-w-2xl">
+      <form onSubmit={submit} className="space-y-5">
+        <button
+          type="button"
+          onClick={() => setUrgent(!urgent)}
+          className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition ${
+            urgent
+              ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-400'
+              : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 dark:border-zinc-800'
+          }`}
+        >
+          <Flame size={16} className={urgent ? 'text-red-500' : ''} />
+          {urgent ? 'Urgent' : 'Marquer comme urgent'}
+          <span className={`ml-auto h-5 w-9 rounded-full p-0.5 transition ${urgent ? 'bg-red-500' : 'bg-zinc-200 dark:bg-zinc-700'}`}>
+            <span className={`block size-4 rounded-full bg-white shadow transition ${urgent ? 'translate-x-4' : ''}`} />
+          </span>
+        </button>
+
         <input autoFocus className="input text-base font-medium" placeholder="Titre de la tâche" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} />
-        <textarea className="input min-h-24 resize-y" placeholder="Description (facultatif)" value={description} onChange={(e) => setDescription(e.target.value)} />
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <span className="label">Statut</span>
-            <select className="input" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
-              {STATUSES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <span className="label">Catégorie</span>
-            <CategorySelect value={category} onChange={setCategory} categories={categories} />
-          </div>
-          {status === 'en_attente' && (
-            <div className="col-span-2">
-              <span className="label">En attente de</span>
-              <PersonSelect value={waitingOn} onChange={setWaitingOn} profiles={profiles} placeholder="Choisir la personne attendue" />
-            </div>
-          )}
-          <div>
-            <span className="label">Assignée à</span>
-            <PersonSelect value={assignee} onChange={setAssignee} profiles={profiles} placeholder="Personne" />
-          </div>
-          <div>
-            <span className="label">Échéance</span>
-            <input type="date" className="input" value={due} onChange={(e) => setDue(e.target.value)} />
-          </div>
+
+        <div>
+          <span className="label">Statut</span>
+          <StatusPills value={status} onChange={setStatus} />
         </div>
-        <div className="flex items-center justify-between border-t border-zinc-100 pt-4 dark:border-zinc-800">
-          <Toggle checked={urgent} onChange={setUrgent} label={urgent ? <UrgentBadge /> : <span className="text-zinc-500">Urgent</span>} />
-          <div className="flex gap-2">
-            <button type="button" className="btn-ghost" onClick={onClose}>
-              Annuler
-            </button>
-            <button className="btn-primary" disabled={!title.trim() || needsWaiting || saving}>
-              Créer la tâche
-            </button>
+
+        {status === 'en_attente' && (
+          <div className="rounded-lg bg-amber-50/70 p-3 dark:bg-amber-500/5">
+            <span className="label text-amber-700 dark:text-amber-400">En attente de</span>
+            <PersonPicker value={waitingOn} onChange={setWaitingOn} profiles={profiles} suggested={suggestedWaiting} allowNone={false} />
           </div>
+        )}
+        {status === 'besoin_infos' && (
+          <div className="rounded-lg bg-violet-50/70 p-3 dark:bg-violet-500/5">
+            <span className="label text-violet-700 dark:text-violet-400">Infos demandées à</span>
+            <InfoFromPicker personId={info.info_from_id} company={info.info_from_company} onChange={setInfo} profiles={profiles} suggested={suggestedAssignees} tasks={tasks} />
+          </div>
+        )}
+
+        <div>
+          <span className="label">Catégorie</span>
+          <CategoryChips value={category} onChange={setCategory} categories={categories} />
+        </div>
+
+        <div>
+          <span className="label">Assignée à</span>
+          <PersonPicker value={assignee} onChange={setAssignee} profiles={profiles} suggested={suggestedAssignees} />
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="label mb-0">Description</span>
+            {files.some((f) => f.inline) && (
+              <button type="button" className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" onClick={() => setPreview(!preview)}>
+                {preview ? 'Modifier' : 'Aperçu avec images'}
+              </button>
+            )}
+          </div>
+          {preview ? (
+            <div className="input min-h-28 cursor-text" onClick={() => setPreview(false)}>
+              <DescriptionView text={description} urls={urls} />
+            </div>
+          ) : (
+            <DescriptionEditor value={description} onChange={setDescription} onImages={async (list) => addFiles(list, true)} />
+          )}
+        </div>
+
+        <div>
+          <span className="label">Pièces jointes</span>
+          <AttachmentList items={attachments} onAdd={(list) => addFiles(list, false)} onRemove={(id) => setFiles((f) => f.filter((x) => x.id !== id))} />
+        </div>
+
+        <div className="w-44">
+          <span className="label">Échéance</span>
+          <input type="date" className="input py-1.5" value={due} onChange={(e) => setDue(e.target.value)} />
+        </div>
+
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <div className="flex items-center justify-end gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+          {missing && <span className="mr-auto text-xs text-zinc-400">{missing}</span>}
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            Annuler
+          </button>
+          <button className="btn-primary" disabled={!title.trim() || !!missing || saving}>
+            {saving ? 'Création…' : 'Créer la tâche'}
+          </button>
         </div>
       </form>
     </Modal>
