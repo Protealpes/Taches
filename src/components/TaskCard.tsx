@@ -6,7 +6,7 @@ import { useData } from '../lib/data'
 import { Avatar, CategoryBadge, UrgentBadge } from './ui'
 import { formatDate, isOverdue } from '../lib/constants'
 
-export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: Task; onOpen?: () => void; dragging?: boolean; commentCount?: number }) {
+export function TaskCardView({ task, onOpen, dragging, commentCount, showCreator }: { task: Task; onOpen?: () => void; dragging?: boolean; commentCount?: number; showCreator?: boolean }) {
   const { profileById, categoryById } = useData()
   const assignee = task.assignee_id ? profileById.get(task.assignee_id) : null
   const category = task.category_id ? categoryById.get(task.category_id) : null
@@ -48,6 +48,9 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
       {task.status === 'besoin_infos' && task.info_question && (
         <p className="mt-1 line-clamp-2 rounded-md bg-violet-50 px-2 py-1 text-[11px] text-violet-900 italic dark:bg-violet-500/10 dark:text-violet-200">« {task.info_question} »</p>
       )}
+      {showCreator && task.created_by && (
+        <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">Demande de {profileById.get(task.created_by)?.full_name ?? '?'}</p>
+      )}
       {(task.due_date || !!commentCount) && (
         <div className="mt-2.5 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
           {task.due_date && (
@@ -68,7 +71,7 @@ export function TaskCardView({ task, onOpen, dragging, commentCount }: { task: T
   )
 }
 
-export function SortableTaskCard({ task, onOpen, onTrash, onHover }: { task: Task; onOpen: () => void; onTrash?: () => void; onHover?: (h: boolean) => void }) {
+export function SortableTaskCard({ task, onOpen, onTrash, onHover, showCreator }: { task: Task; onOpen: () => void; onTrash?: () => void; onHover?: (h: boolean) => void; showCreator?: boolean }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, data: { task } })
   return (
     <div
@@ -83,11 +86,11 @@ export function SortableTaskCard({ task, onOpen, onTrash, onHover }: { task: Tas
       {isDragging ? (
         <div className="rounded-lg border-2 border-dashed border-zinc-400 bg-white/60 dark:border-zinc-500 dark:bg-zinc-900/40">
           <div className="invisible">
-            <TaskCardView task={task} />
+            <TaskCardView task={task} showCreator={showCreator} />
           </div>
         </div>
       ) : (
-        <TaskCardView task={task} onOpen={onOpen} />
+        <TaskCardView task={task} onOpen={onOpen} showCreator={showCreator} />
       )}
       {onTrash && !isDragging && (
         <button

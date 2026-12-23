@@ -32,14 +32,31 @@ export interface Filters {
   q: string
 }
 
+/** Groupe d'une tâche dans sa colonne : la personne/entreprise attendue en « En attente », sinon la personne qui a fait la demande. */
+function groupOf(t: Task, waiting: boolean) {
+  if (waiting) return t.waiting_on_company ? 'co:' + t.waiting_on_company.toLowerCase() : 'p:' + (t.waiting_on_id ?? '')
+  return 'c:' + (t.created_by ?? '')
+}
+function groupLabel(t: Task, waiting: boolean, nameOf: (id: string | null) => string) {
+  return waiting ? t.waiting_on_company ?? nameOf(t.waiting_on_id) : nameOf(t.created_by)
+}
+
 function sortColumn(status: Status, list: Task[], nameOf: (id: string | null) => string, custom = false) {
+  const waiting = status === 'en_attente' && !custom
+  const done = status === 'termine'
   const sorted = list.slice().sort((a, b) => a.position - b.position)
-  // Les tâches urgentes passent toujours en haut ; entre elles, l'ordre reste libre.
-  if (status !== 'termine') sorted.sort((a, b) => Number(b.urgent) - Number(a.urgent))
-  if (custom) return sorted
-  if (status === 'en_attente') sorted.sort((a, b) => (a.waiting_on_company ?? nameOf(a.waiting_on_id)).localeCompare(b.waiting_on_company ?? nameOf(b.waiting_on_id), 'fr'))
-  if (status === 'termine' && !custom) sorted.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
-  return sorted
+  if (done && !custom) sorted.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
+  // Les tâches urgentes passent toujours en haut de leur groupe ; entre elles, l'ordre reste libre.
+  if (!done) sorted.sort((a, b) => Number(b.urgent) - Number(a.urgent))
+  // Groupes : ceux qui contiennent une tâche urgente d'abord, puis par ordre alphabétique.
+  const urgentGroups = new Set(done ? [] : sorted.filter((t) => t.urgent).map((t) => groupOf(t, waiting)))
+  return sorted.sort((a, b) => {
+    const ga = groupOf(a, waiting)
+    const gb = groupOf(b, waiting)
+    if (ga === gb) return 0
+    const u = Number(urgentGroups.has(gb)) - Number(urgentGroups.has(ga))
+    return u || groupLabel(a, waiting, nameOf).localeCompare(groupLabel(b, waiting, nameOf), 'fr') || ga.localeCompare(gb)
+  })
 }
 
 function positionBetween(before?: Task, after?: Task) {
@@ -225,10 +242,19 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     }
     const list = ids.filter((id) => id !== activeKey).map((id) => byId.get(id)!)
     let index = ids.indexOf(activeKey)
-    if (targetStatus !== 'termine') {
-      // Une tâche urgente reste au-dessus des autres, une tâche normale en dessous des urgentes.
-      const urgentCount = list.filter((t) => t.urgent).length
-      index = task.urgent ? Math.min(index, urgentCount) : Math.max(index, urgentCount)
+    // La carte reste dans son groupe (demandeur, ou personne attendue) ; dans le groupe,
+    // une tâche urgente reste au-dessus des autres, une tâche normale en dessous des urgentes.
+    const waitingCol = targetCol.system_status === 'en_attente'
+    const key = groupOf(task, waitingCol)
+    const inGroup = list.map((t, i) => (groupOf(t, waitingCol) === key ? i : -1)).filter((i) => i >= 0)
+    if (inGroup.length && (!waitingCol || task.status === 'en_attente')) {
+      const lo = inGroup[0]
+      const hi = inGroup[inGroup.length - 1] + 1
+      index = Math.min(Math.max(index, lo), hi)
+      if (targetStatus !== 'termine') {
+        const urgentCount = inGroup.filter((i) => list[i].urgent).length
+        index = task.urgent ? Math.min(index, lo + urgentCount) : Math.max(index, lo + urgentCount)
+      }
     }
     const position = positionBetween(list[index - 1], list[index])
 
@@ -249,33 +275,37 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
 
   function renderColumn(col: BoardColumn) {
     const list = display.get(col.id) ?? []
-    if (col.system_status !== 'en_attente') return list.map((t) => <SortableTaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} onTrash={canTrash(t) ? () => trashTask(t.id) : undefined} onHover={(h) => setHovered((cur) => (h ? t.id : cur === t.id ? null : cur))} />)
-    // Colonne « En attente » : regroupée par personne ou entreprise attendue
-    const groups: { key: string; id: string | null; company: string | null; items: Task[] }[] = []
+    const waiting = col.system_status === 'en_attente'
+    const card = (t: Task) => <SortableTaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} onTrash={canTrash(t) ? () => trashTask(t.id) : undefined} onHover={(h) => setHovered((cur) => (h ? t.id : cur === t.id ? null : cur))} showCreator={waiting} />
+    // Regroupement : « En attente de … » dans la colonne En attente, « Demande de … » ailleurs
+    const groups: { key: string; first: Task; items: Task[] }[] = []
     for (const t of list) {
-      const key = t.waiting_on_company ? 'co:' + t.waiting_on_company.toLowerCase() : 'p:' + (t.waiting_on_id ?? '')
-      const g = groups.find((x) => x.key === key)
-      if (g) g.items.push(t)
-      else groups.push({ key, id: t.waiting_on_id, company: t.waiting_on_company, items: [t] })
+      const key = groupOf(t, waiting)
+      const last = groups[groups.length - 1]
+      if (last && last.key === key) last.items.push(t)
+      else groups.push({ key, first: t, items: [t] })
     }
-    return groups.map((g) => (
-      <div key={g.key} className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 px-1.5 pt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-          {g.company ? (
-            <span className="grid size-[18px] place-items-center rounded-full bg-amber-100 dark:bg-amber-500/20">
-              <Building2 size={11} />
-            </span>
-          ) : (
-            <Avatar profile={g.id ? profileById.get(g.id) : null} size={18} />
-          )}
-          En attente de {g.company ?? (nameOf(g.id) || '?')}
-          <span className="text-zinc-400">{g.items.length}</span>
+    return groups.map((g) => {
+      const t = g.first
+      const company = waiting ? t.waiting_on_company : null
+      const personId = waiting ? t.waiting_on_id : t.created_by
+      return (
+        <div key={g.key + ':' + g.first.id} className="flex flex-col gap-2">
+          <div className={`flex items-center gap-2 px-1.5 pt-1.5 text-[11px] font-medium ${waiting ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
+            {company ? (
+              <span className="grid size-[18px] place-items-center rounded-full bg-amber-100 dark:bg-amber-500/20">
+                <Building2 size={11} />
+              </span>
+            ) : (
+              <Avatar profile={personId ? profileById.get(personId) : null} size={18} />
+            )}
+            {waiting ? 'En attente de' : 'Demande de'} {company ?? (nameOf(personId) || '?')}
+            <span className="text-zinc-400">{g.items.length}</span>
+          </div>
+          {g.items.map(card)}
         </div>
-        {g.items.map((t) => (
-          <SortableTaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} onTrash={canTrash(t) ? () => trashTask(t.id) : undefined} onHover={(h) => setHovered((cur) => (h ? t.id : cur === t.id ? null : cur))} />
-        ))}
-      </div>
-    ))
+      )
+    })
   }
 
   return (

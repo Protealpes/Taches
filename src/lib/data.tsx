@@ -111,13 +111,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
       previous = l.find((t) => t.id === id)
       return l.map((t) => (t.id === id ? { ...t, ...patch } : t))
     })
-    const { data, error } = await supabase.from('tasks').update(patch).eq('id', id).select().single()
+    // Pas de « select » dans la même requête : un membre qui confie la tâche à quelqu'un d'autre
+    // peut ne plus avoir le droit de la voir ensuite.
+    const { error } = await supabase.from('tasks').update(patch).eq('id', id)
     if (error) {
       setError(error.message)
       if (previous) setTasks((l) => upsert(l, previous!))
       return false
     }
-    setTasks((l) => upsert(l, data as Task))
+    const { data } = await supabase.from('tasks').select('*').eq('id', id).maybeSingle()
+    setTasks((l) => (data ? upsert(l, data as Task) : l.filter((t) => t.id !== id)))
     return true
   }, [])
 
