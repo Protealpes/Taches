@@ -1,14 +1,34 @@
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { FileText, ImageIcon, Paperclip, X } from 'lucide-react'
 import { INLINE_RE, formatSize, inlineToken } from '../lib/attachments'
 
 /** Affiche la description avec les images collées. */
-export function DescriptionView({ text, urls, placeholder }: { text: string; urls: Record<string, string>; placeholder?: string }) {
-  if (!text.trim()) return <p className="text-sm text-zinc-400">{placeholder}</p>
+const URL_RE = /(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])|(www\.[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g
+
+/** Texte avec liens cliquables (ouverts dans un nouvel onglet). */
+function Linkified({ text }: { text: string }) {
+  const out: React.ReactNode[] = []
+  let last = 0
+  for (const m of text.matchAll(URL_RE)) {
+    if (m.index! > last) out.push(text.slice(last, m.index))
+    const href = m[0].startsWith('www.') ? `https://${m[0]}` : m[0]
+    out.push(
+      <a key={m.index} href={href} target="_blank" rel="noreferrer noopener" className="break-all text-blue-600 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-600 dark:text-blue-400" onClick={(e) => e.stopPropagation()}>
+        {m[0]}
+      </a>,
+    )
+    last = m.index! + m[0].length
+  }
+  if (last < text.length) out.push(text.slice(last))
+  return <>{out}</>
+}
+
+export function DescriptionView({ text, urls, placeholder, className = 'text-sm leading-relaxed' }: { text: string; urls: Record<string, string>; placeholder?: string; className?: string }) {
+  if (!text.trim()) return <p className={`${className} text-zinc-400`}>{placeholder}</p>
   const parts: React.ReactNode[] = []
   let last = 0
   for (const m of text.matchAll(INLINE_RE)) {
-    if (m.index! > last) parts.push(text.slice(last, m.index))
+    if (m.index! > last) parts.push(<Linkified text={text.slice(last, m.index)} />)
     const url = urls[m[2]!]
     parts.push(
       url ? (
@@ -23,9 +43,9 @@ export function DescriptionView({ text, urls, placeholder }: { text: string; url
     )
     last = m.index! + m[0].length
   }
-  if (last < text.length) parts.push(text.slice(last))
+  if (last < text.length) parts.push(<Linkified text={text.slice(last)} />)
   return (
-    <div className="text-sm leading-relaxed whitespace-pre-wrap">
+    <div className={`${className} break-words whitespace-pre-wrap`}>
       {parts.map((p, i) => (
         <Fragment key={i}>{p}</Fragment>
       ))}
@@ -42,6 +62,7 @@ export function DescriptionEditor({
   autoFocus,
   onEnter,
   id,
+  className,
   placeholder = 'Ajouter des détails… (tu peux coller des images)',
 }: {
   value: string
@@ -52,10 +73,25 @@ export function DescriptionEditor({
   /** Entrée enregistre (Maj+Entrée pour aller à la ligne) */
   onEnter?: () => void
   id?: string
+  /** Remplace le style de la zone (pour qu'elle soit identique à l'affichage) */
+  className?: string
   placeholder?: string
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const [busy, setBusy] = useState(false)
+  // À l'ouverture, le curseur se place à la fin du texte
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && autoFocus) el.setSelectionRange(el.value.length, el.value.length)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // La zone grandit avec le texte : pas de barre de défilement, le texte ne bouge pas
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !className) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [value, className])
 
   async function insertImages(files: File[]) {
     const el = ref.current
@@ -84,7 +120,7 @@ export function DescriptionEditor({
         ref={ref}
         id={id}
         autoFocus={autoFocus}
-        className="input min-h-28 resize-y leading-relaxed"
+        className={className ?? 'input min-h-28 resize-y leading-relaxed'}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}

@@ -348,18 +348,18 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
               <span className="mb-1.5 block text-sm font-semibold text-zinc-900 dark:text-zinc-100">Description</span>
               {editingDesc ? (
                 <>
-                  <DescriptionEditor autoFocus value={description} onChange={setDescription} onImages={(list) => addFiles(list, true)} onEnter={saveDescription} onBlur={saveDescription} />
-                  <p className="mt-1 text-[11px] text-zinc-400">Entrée pour enregistrer · Maj+Entrée pour aller à la ligne</p>
+                  <DescriptionEditor autoFocus className="block min-h-24 w-full rounded-xl border px-4 py-3 text-[15px] leading-relaxed text-zinc-800 dark:text-zinc-100 resize-none overflow-hidden border-zinc-400 bg-zinc-50/70 outline-none dark:border-zinc-500 dark:bg-zinc-800/40" value={description} onChange={setDescription} onImages={(list) => addFiles(list, true)} onEnter={saveDescription} onBlur={saveDescription} />
                 </>
               ) : (
                 <div
-                  className="min-h-24 cursor-text rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-3 text-[15px] leading-relaxed text-zinc-800 transition hover:border-zinc-300 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800/40 dark:text-zinc-100 dark:hover:border-zinc-600"
+                  className="block min-h-24 w-full rounded-xl border px-4 py-3 text-[15px] leading-relaxed text-zinc-800 dark:text-zinc-100 cursor-text border-zinc-200 bg-zinc-50/70 transition hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800/40"
                   onClick={() => setEditingDesc(true)}
                   title="Cliquer pour modifier"
                 >
-                  <DescriptionView text={description} urls={urls} placeholder="Ajouter des détails… (tu peux coller des images)" />
+                  <DescriptionView className="" text={description} urls={urls} placeholder="Ajouter des détails… (tu peux coller des images)" />
                 </div>
               )}
+              <p className="mt-1 text-[11px] text-zinc-400">Entrée pour enregistrer · Maj+Entrée pour aller à la ligne</p>
             </div>
 
             <div>
