@@ -233,39 +233,31 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="space-y-6 px-6 py-5">
-            <div>
-              <AutoTextarea
-                className="bg-transparent text-xl leading-snug font-semibold tracking-tight outline-none"
-                value={title}
-                maxLength={300}
-                onChange={setTitle}
-                onEnter={saveTitle}
-                onBlur={saveTitle}
-              />
-              <p className="mt-1 text-xs text-zinc-400">
-                Demande de {task.created_by ? profileById.get(task.created_by)?.full_name : '—'} · {formatDateTime(task.created_at)}
-                {task.completed_at && ` · terminée le ${formatDateTime(task.completed_at)}`}
-              </p>
-            </div>
+          <div className="space-y-5 px-6 py-5">
+            <AutoTextarea
+              className="bg-transparent text-lg leading-snug font-semibold outline-none"
+              value={title}
+              maxLength={300}
+              onChange={setTitle}
+              onEnter={saveTitle}
+              onBlur={saveTitle}
+            />
 
-            <div>
-              <span className="label">Description</span>
-              {editingDesc ? (
-                <>
-                  <DescriptionEditor autoFocus value={description} onChange={setDescription} onImages={(list) => addFiles(list, true)} onEnter={saveDescription} onBlur={saveDescription} />
-                  <p className="mt-1 text-[11px] text-zinc-400">Entrée pour enregistrer · Maj+Entrée pour aller à la ligne</p>
-                </>
-              ) : (
-                <div
-                  className="min-h-20 cursor-text rounded-lg border border-zinc-200 px-3 py-2.5 text-sm leading-relaxed transition hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
-                  onClick={() => setEditingDesc(true)}
-                  title="Cliquer pour modifier"
-                >
-                  <DescriptionView text={description} urls={urls} placeholder="Ajouter des détails… (tu peux coller des images)" />
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => save({ urgent: !task.urgent })}
+              className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-sm font-medium transition ${
+                task.urgent
+                  ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-400'
+                  : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 dark:border-zinc-800'
+              }`}
+            >
+              <Flame size={16} className={task.urgent ? 'text-red-500' : ''} />
+              {task.urgent ? 'Urgent' : 'Marquer comme urgent'}
+              <span className={`ml-auto h-5 w-9 rounded-full p-0.5 transition ${task.urgent ? 'bg-red-500' : 'bg-zinc-200 dark:bg-zinc-700'}`}>
+                <span className={`block size-4 rounded-full bg-white shadow transition ${task.urgent ? 'translate-x-4' : ''}`} />
+              </span>
+            </button>
 
             {(task.status === 'en_attente' || askWaiting) && (
               <div className="rounded-lg bg-amber-50/70 p-3 dark:bg-amber-500/5">
@@ -337,36 +329,38 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
               </div>
             )}
 
-            <dl className="grid grid-cols-[110px_1fr] items-center gap-x-4 gap-y-3 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-800/40">
-              <dt className="text-xs font-medium text-zinc-500">Urgent</dt>
-              <dd>
-                <button
-                  type="button"
-                  onClick={() => save({ urgent: !task.urgent })}
-                  className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                    task.urgent ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-400' : 'border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900'
-                  }`}
+            <div>
+              <span className="label">Catégorie</span>
+              <CategoryChips value={task.category_id} onChange={(id) => save({ category_id: id })} categories={categories} />
+            </div>
+
+            <div>
+              <span className="label">Assignée à</span>
+              <PersonPicker value={task.assignee_id} onChange={(id) => save({ assignee_id: id })} profiles={profiles} suggested={suggestedAssignees} />
+            </div>
+
+            <div className="w-44">
+              <span className="label">Échéance</span>
+              <input type="date" className="input py-1.5" value={task.due_date ?? ''} onChange={(e) => save({ due_date: e.target.value || null })} />
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-sm font-semibold text-zinc-900 dark:text-zinc-100">Description</span>
+              {editingDesc ? (
+                <>
+                  <DescriptionEditor autoFocus value={description} onChange={setDescription} onImages={(list) => addFiles(list, true)} onEnter={saveDescription} onBlur={saveDescription} />
+                  <p className="mt-1 text-[11px] text-zinc-400">Entrée pour enregistrer · Maj+Entrée pour aller à la ligne</p>
+                </>
+              ) : (
+                <div
+                  className="min-h-24 cursor-text rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-3 text-[15px] leading-relaxed text-zinc-800 transition hover:border-zinc-300 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800/40 dark:text-zinc-100 dark:hover:border-zinc-600"
+                  onClick={() => setEditingDesc(true)}
+                  title="Cliquer pour modifier"
                 >
-                  <Flame size={13} className={task.urgent ? 'text-red-500' : ''} />
-                  {task.urgent ? 'Urgent' : 'Non'}
-                  <span className={`h-4 w-7 rounded-full p-0.5 transition ${task.urgent ? 'bg-red-500' : 'bg-zinc-200 dark:bg-zinc-700'}`}>
-                    <span className={`block size-3 rounded-full bg-white shadow transition ${task.urgent ? 'translate-x-3' : ''}`} />
-                  </span>
-                </button>
-              </dd>
-              <dt className="self-start pt-1.5 text-xs font-medium text-zinc-500">Assignée à</dt>
-              <dd>
-                <PersonPicker value={task.assignee_id} onChange={(id) => save({ assignee_id: id })} profiles={profiles} suggested={suggestedAssignees} />
-              </dd>
-              <dt className="self-start pt-1 text-xs font-medium text-zinc-500">Catégorie</dt>
-              <dd>
-                <CategoryChips value={task.category_id} onChange={(id) => save({ category_id: id })} categories={categories} />
-              </dd>
-              <dt className="text-xs font-medium text-zinc-500">Échéance</dt>
-              <dd>
-                <input type="date" className="input w-44 py-1" value={task.due_date ?? ''} onChange={(e) => save({ due_date: e.target.value || null })} />
-              </dd>
-            </dl>
+                  <DescriptionView text={description} urls={urls} placeholder="Ajouter des détails… (tu peux coller des images)" />
+                </div>
+              )}
+            </div>
 
             <div>
               <span className="label">Pièces jointes</span>
@@ -387,6 +381,11 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
               />
               {fileError && <p className="mt-2 text-xs text-red-600">{fileError}</p>}
             </div>
+
+            <p className="text-xs text-zinc-400">
+              Demande de {task.created_by ? profileById.get(task.created_by)?.full_name : '—'} le {formatDateTime(task.created_at)}
+              {task.completed_at && ` · terminée le ${formatDateTime(task.completed_at)}`}
+            </p>
 
           </div>
 
