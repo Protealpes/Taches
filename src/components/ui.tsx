@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { Category, Profile } from '../lib/types'
 import { initials } from '../lib/constants'
@@ -129,5 +129,35 @@ export function Toggle({
       </button>
       {label}
     </label>
+  )
+}
+
+/** Zone de texte qui s'agrandit avec son contenu (pas de barre de défilement). Entrée appelle onEnter. */
+export function AutoTextarea({ value, onChange, onEnter, onBlur, className = '', placeholder, autoFocus, maxLength }: { value: string; onChange: (v: string) => void; onEnter?: () => void; onBlur?: () => void; className?: string; placeholder?: string; autoFocus?: boolean; maxLength?: number }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      autoFocus={autoFocus}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      className={`block w-full resize-none overflow-hidden ${className}`}
+      onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))}
+      onBlur={onBlur}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          onEnter?.()
+        }
+      }}
+    />
   )
 }

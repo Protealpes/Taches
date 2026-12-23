@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { CheckCircle2 } from 'lucide-react'
 import { supabase } from './supabase'
 import type { BoardColumn, Category, Profile, Task } from './types'
 import { ARCHIVE_AFTER_DAYS } from './constants'
@@ -121,10 +122,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
     const { data } = await supabase.from('tasks').select('*').eq('id', id).maybeSingle()
     setTasks((l) => (data ? upsert(l, data as Task) : l.filter((t) => t.id !== id)))
+    setSavedAt(Date.now())
     return true
   }, [])
 
   const [undo, setUndo] = useState<{ id: string; title: string } | null>(null)
+  const [savedAt, setSavedAt] = useState(0)
+  useEffect(() => {
+    if (!savedAt) return
+    const t = setTimeout(() => setSavedAt(0), 1600)
+    return () => clearTimeout(t)
+  }, [savedAt])
 
   const trashTask = useCallback(async (id: string) => {
     let removed: Task | undefined
@@ -187,6 +195,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
           <button className="font-semibold underline-offset-2 hover:underline" onClick={() => restoreTask(undo.id)}>
             Annuler
           </button>
+        </div>
+      )}
+      {!!savedAt && !undo && !error && (
+        <div key={savedAt} role="status" className="fixed right-4 bottom-4 z-50 flex animate-[fadein_.15s_ease-out] items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-medium text-emerald-700 shadow-lg ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-emerald-400 dark:ring-zinc-800">
+          <CheckCircle2 size={14} /> Enregistré
         </div>
       )}
       {error && (

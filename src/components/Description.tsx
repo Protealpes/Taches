@@ -40,6 +40,8 @@ export function DescriptionEditor({
   onImages,
   onBlur,
   autoFocus,
+  onEnter,
+  id,
   placeholder = 'Ajouter des détails… (tu peux coller des images)',
 }: {
   value: string
@@ -47,6 +49,9 @@ export function DescriptionEditor({
   onImages: (files: File[]) => Promise<{ id: string; name: string }[]>
   onBlur?: () => void
   autoFocus?: boolean
+  /** Entrée enregistre (Maj+Entrée pour aller à la ligne) */
+  onEnter?: () => void
+  id?: string
   placeholder?: string
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -77,12 +82,19 @@ export function DescriptionEditor({
     <div className="relative">
       <textarea
         ref={ref}
+        id={id}
         autoFocus={autoFocus}
         className="input min-h-28 resize-y leading-relaxed"
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
+        onKeyDown={(e) => {
+          if (onEnter && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            onEnter()
+          }
+        }}
         onPaste={(e) => {
           const files = filesFrom(e.clipboardData)
           if (files.length) {

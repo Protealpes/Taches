@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Flame, RotateCcw, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import type { Activity, BoardColumn, Comment, Task } from '../lib/types'
-import { columnPatch, formatDateTime, statusLabel } from '../lib/constants'
+import type { Activity, Comment, Task } from '../lib/types'
+import { formatDateTime, statusLabel } from '../lib/constants'
 import { useData } from '../lib/data'
 import { useAuth } from '../lib/auth'
-import { Avatar, UrgentBadge } from './ui'
+import { AutoTextarea, Avatar, UrgentBadge } from './ui'
 import type { Attachment } from '../lib/types'
 import { deleteAttachment, pastedFileName, signedUrls, uploadAttachment } from '../lib/attachments'
-import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, WaitingPicker, type Waiting, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, WaitingPicker, type Waiting, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView } from './Description'
 
 type Entry = { type: 'comment'; at: string; c: Comment } | { type: 'activity'; at: string; a: Activity }
 
 export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => void }) {
-  const { tasks, profiles, categories, profileById, categoryById, updateTask, trashTask, columns, columnOf } = useData()
+  const { tasks, profiles, categories, profileById, categoryById, updateTask, trashTask } = useData()
   const { profile } = useAuth()
   const task = tasks.find((t) => t.id === taskId)
   const [title, setTitle] = useState('')
@@ -83,7 +83,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
       const typing = (e.target as HTMLElement).closest('input,textarea,select,[contenteditable]') || document.querySelector('[role=dialog]')
       if (typing) return
       if (e.key === 'Escape') onClose()
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (e.key === 'Delete') {
         e.preventDefault()
         document.getElementById('trash-task')?.click()
       }
@@ -116,23 +116,18 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
   const canDelete = profile?.role === 'admin' || task.created_by === profile?.id
   const save = (patch: Partial<Task>) => updateTask(task.id, patch)
 
-  function changeStatus(c: BoardColumn) {
-    const s = c.system_status
-    setAskWaiting(false)
-    setAskInfo(false)
-    if (s === 'en_attente' && task!.status !== 'en_attente') {
-      setWaitDraft({ waiting_on_id: null, waiting_on_company: null })
-      setAskWaiting(true)
-      return
-    }
-    if (s === 'besoin_infos' && task!.status !== 'besoin_infos') {
-      setInfoDraft({ info_from_id: null, info_from_company: null })
-      setQuestion('')
-      setAskInfo(true)
-      return
-    }
-    save(columnPatch(c))
+  function saveTitle() {
+    const t = title.trim()
+    if (t && t !== task!.title) save({ title: t })
+    else if (!t) setTitle(task!.title)
   }
+
+  function saveDescription() {
+    setEditingDesc(false)
+    if (description !== task!.description) save({ description })
+  }
+
+
 
   async function addFiles(list: File[], inline: boolean) {
     setFileError(null)
@@ -238,34 +233,38 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="space-y-5 px-6 py-5">
-            <textarea
-              className="w-full resize-none bg-transparent text-lg leading-snug font-semibold outline-none"
-              rows={Math.max(1, Math.ceil(title.length / 48))}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => title.trim() && title !== task.title && save({ title: title.trim() })}
-            />
-
-            <button
-              type="button"
-              onClick={() => save({ urgent: !task.urgent })}
-              className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-sm font-medium transition ${
-                task.urgent
-                  ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-400'
-                  : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 dark:border-zinc-800'
-              }`}
-            >
-              <Flame size={16} className={task.urgent ? 'text-red-500' : ''} />
-              {task.urgent ? 'Urgent' : 'Marquer comme urgent'}
-              <span className={`ml-auto h-5 w-9 rounded-full p-0.5 transition ${task.urgent ? 'bg-red-500' : 'bg-zinc-200 dark:bg-zinc-700'}`}>
-                <span className={`block size-4 rounded-full bg-white shadow transition ${task.urgent ? 'translate-x-4' : ''}`} />
-              </span>
-            </button>
+          <div className="space-y-6 px-6 py-5">
+            <div>
+              <AutoTextarea
+                className="bg-transparent text-xl leading-snug font-semibold tracking-tight outline-none"
+                value={title}
+                maxLength={300}
+                onChange={setTitle}
+                onEnter={saveTitle}
+                onBlur={saveTitle}
+              />
+              <p className="mt-1 text-xs text-zinc-400">
+                Demande de {task.created_by ? profileById.get(task.created_by)?.full_name : '—'} · {formatDateTime(task.created_at)}
+                {task.completed_at && ` · terminée le ${formatDateTime(task.completed_at)}`}
+              </p>
+            </div>
 
             <div>
-              <span className="label">Statut</span>
-              <StatusPills value={(askWaiting ? columns.find((c) => c.system_status === 'en_attente') : askInfo ? columns.find((c) => c.system_status === 'besoin_infos') : columnOf(task))?.id} onChange={changeStatus} columns={columns} />
+              <span className="label">Description</span>
+              {editingDesc ? (
+                <>
+                  <DescriptionEditor autoFocus value={description} onChange={setDescription} onImages={(list) => addFiles(list, true)} onEnter={saveDescription} onBlur={saveDescription} />
+                  <p className="mt-1 text-[11px] text-zinc-400">Entrée pour enregistrer · Maj+Entrée pour aller à la ligne</p>
+                </>
+              ) : (
+                <div
+                  className="min-h-20 cursor-text rounded-lg border border-zinc-200 px-3 py-2.5 text-sm leading-relaxed transition hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
+                  onClick={() => setEditingDesc(true)}
+                  title="Cliquer pour modifier"
+                >
+                  <DescriptionView text={description} urls={urls} placeholder="Ajouter des détails… (tu peux coller des images)" />
+                </div>
+              )}
             </div>
 
             {(task.status === 'en_attente' || askWaiting) && (
@@ -338,44 +337,36 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
               </div>
             )}
 
-            <div>
-              <span className="label">Catégorie</span>
-              <CategoryChips value={task.category_id} onChange={(id) => save({ category_id: id })} categories={categories} />
-            </div>
-
-            <div>
-              <span className="label">Assignée à</span>
-              <PersonPicker value={task.assignee_id} onChange={(id) => save({ assignee_id: id })} profiles={profiles} suggested={suggestedAssignees} />
-            </div>
-
-            <div className="w-44">
-              <span className="label">Échéance</span>
-              <input type="date" className="input py-1.5" value={task.due_date ?? ''} onChange={(e) => save({ due_date: e.target.value || null })} />
-            </div>
-
-            <div>
-              <span className="label">Description</span>
-              {editingDesc ? (
-                <DescriptionEditor
-                  autoFocus
-                  value={description}
-                  onChange={setDescription}
-                  onImages={(list) => addFiles(list, true)}
-                  onBlur={() => {
-                    setEditingDesc(false)
-                    if (description !== task.description) save({ description })
-                  }}
-                />
-              ) : (
-                <div
-                  className="-mx-2 min-h-12 cursor-text rounded-lg px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-                  onClick={() => setEditingDesc(true)}
-                  title="Cliquer pour modifier"
+            <dl className="grid grid-cols-[110px_1fr] items-center gap-x-4 gap-y-3 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-800/40">
+              <dt className="text-xs font-medium text-zinc-500">Urgent</dt>
+              <dd>
+                <button
+                  type="button"
+                  onClick={() => save({ urgent: !task.urgent })}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                    task.urgent ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-400' : 'border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900'
+                  }`}
                 >
-                  <DescriptionView text={description} urls={urls} placeholder="Ajouter des détails… (tu peux coller des images)" />
-                </div>
-              )}
-            </div>
+                  <Flame size={13} className={task.urgent ? 'text-red-500' : ''} />
+                  {task.urgent ? 'Urgent' : 'Non'}
+                  <span className={`h-4 w-7 rounded-full p-0.5 transition ${task.urgent ? 'bg-red-500' : 'bg-zinc-200 dark:bg-zinc-700'}`}>
+                    <span className={`block size-3 rounded-full bg-white shadow transition ${task.urgent ? 'translate-x-3' : ''}`} />
+                  </span>
+                </button>
+              </dd>
+              <dt className="self-start pt-1.5 text-xs font-medium text-zinc-500">Assignée à</dt>
+              <dd>
+                <PersonPicker value={task.assignee_id} onChange={(id) => save({ assignee_id: id })} profiles={profiles} suggested={suggestedAssignees} />
+              </dd>
+              <dt className="self-start pt-1 text-xs font-medium text-zinc-500">Catégorie</dt>
+              <dd>
+                <CategoryChips value={task.category_id} onChange={(id) => save({ category_id: id })} categories={categories} />
+              </dd>
+              <dt className="text-xs font-medium text-zinc-500">Échéance</dt>
+              <dd>
+                <input type="date" className="input w-44 py-1" value={task.due_date ?? ''} onChange={(e) => save({ due_date: e.target.value || null })} />
+              </dd>
+            </dl>
 
             <div>
               <span className="label">Pièces jointes</span>
@@ -397,10 +388,6 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
               {fileError && <p className="mt-2 text-xs text-red-600">{fileError}</p>}
             </div>
 
-            <p className="text-xs text-zinc-400">
-              Créée par {task.created_by ? profileById.get(task.created_by)?.full_name : '—'} le {formatDateTime(task.created_at)}
-              {task.completed_at && ` · terminée le ${formatDateTime(task.completed_at)}`}
-            </p>
           </div>
 
           <div className="border-t border-zinc-100 px-6 py-5 dark:border-zinc-800">

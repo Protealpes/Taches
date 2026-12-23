@@ -3,7 +3,7 @@ import { Flame } from 'lucide-react'
 import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
 import { inlineIds, pastedFileName, uploadAttachment } from '../lib/attachments'
-import { Modal } from './ui'
+import { AutoTextarea, Modal } from './ui'
 import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, WaitingPicker, type Waiting, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView, type FileItem } from './Description'
 
@@ -138,10 +138,37 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
           </span>
         </button>
 
-        <input autoFocus className="input text-base font-medium" placeholder="Titre de la tâche" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} />
+        <AutoTextarea
+          autoFocus
+          className="input text-base leading-snug font-medium"
+          placeholder="Titre de la tâche"
+          value={title}
+          maxLength={300}
+          onChange={setTitle}
+          onEnter={() => (document.getElementById('new-task-desc') as HTMLTextAreaElement | null)?.focus()}
+        />
 
         <div>
-          <span className="label">Statut</span>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="label mb-0">Description</span>
+            {files.some((f) => f.inline) && (
+              <button type="button" className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" onClick={() => setPreview(!preview)}>
+                {preview ? 'Modifier' : 'Aperçu avec images'}
+              </button>
+            )}
+          </div>
+          {preview ? (
+            <div className="input min-h-28 cursor-text" onClick={() => setPreview(false)}>
+              <DescriptionView text={description} urls={urls} />
+            </div>
+          ) : (
+            <DescriptionEditor id="new-task-desc" value={description} onChange={setDescription} onImages={async (list) => addFiles(list, true)} />
+          )}
+        </div>
+
+
+        <div>
+          <span className="label">Colonne</span>
           <StatusPills value={column?.id} onChange={(c) => setColId(c.id)} columns={columns} />
         </div>
 
@@ -167,24 +194,6 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
         <div>
           <span className="label">Assignée à</span>
           <PersonPicker value={assignee} onChange={setAssignee} profiles={profiles} suggested={suggestedAssignees} />
-        </div>
-
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="label mb-0">Description</span>
-            {files.some((f) => f.inline) && (
-              <button type="button" className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" onClick={() => setPreview(!preview)}>
-                {preview ? 'Modifier' : 'Aperçu avec images'}
-              </button>
-            )}
-          </div>
-          {preview ? (
-            <div className="input min-h-28 cursor-text" onClick={() => setPreview(false)}>
-              <DescriptionView text={description} urls={urls} />
-            </div>
-          ) : (
-            <DescriptionEditor value={description} onChange={setDescription} onImages={async (list) => addFiles(list, true)} />
-          )}
         </div>
 
         <div>

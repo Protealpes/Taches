@@ -1,0 +1,3 @@
+-- Appliquée le 2026-12-23 via MCP Supabase (migration "task_visibility") :
+-- admins : toutes les tâches ; membres : tâches créées par eux, assignées, ou où on les attend / leur demande une info.
+-- private.can_see_task(uuid) et private.can_see_file(text) protègent commentaires, activité, pièces jointes et fichiers.
