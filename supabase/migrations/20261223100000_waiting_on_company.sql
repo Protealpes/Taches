@@ -1,0 +1,3 @@
+-- Appliquée le 2026-12-23 via MCP Supabase (migration "waiting_on_company") :
+-- tasks.waiting_on_company (entreprise attendue en « En attente »), contrainte waiting_on_required = personne OU entreprise,
+-- vidée par tasks_before_write hors en_attente, activité 'waiting_on_company' (trigger tasks_log_waiting_company).

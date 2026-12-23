@@ -8,7 +8,7 @@ import { useAuth } from '../lib/auth'
 import { Avatar, UrgentBadge } from './ui'
 import type { Attachment } from '../lib/types'
 import { deleteAttachment, pastedFileName, signedUrls, uploadAttachment } from '../lib/attachments'
-import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, WaitingPicker, type Waiting, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView } from './Description'
 
 type Entry = { type: 'comment'; at: string; c: Comment } | { type: 'activity'; at: string; a: Activity }
@@ -24,6 +24,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
   const [newComment, setNewComment] = useState('')
   const [askInfo, setAskInfo] = useState(false)
   const [question, setQuestion] = useState('')
+  const [waitDraft, setWaitDraft] = useState<Waiting>({ waiting_on_id: null, waiting_on_company: null })
   const [infoDraft, setInfoDraft] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [urls, setUrls] = useState<Record<string, string>>({})
@@ -96,6 +97,16 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
   }, [taskId, onClose])
 
   useEffect(() => {
+    if (!askWaiting) setWaitDraft({ waiting_on_id: task?.waiting_on_id ?? null, waiting_on_company: task?.waiting_on_company ?? null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id, task?.waiting_on_id, task?.waiting_on_company])
+
+  useEffect(() => {
+    if (!askInfo) setInfoDraft({ info_from_id: task?.info_from_id ?? null, info_from_company: task?.info_from_company ?? null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id, task?.info_from_id, task?.info_from_company])
+
+  useEffect(() => {
     if (!askInfo) setQuestion(task?.info_question ?? '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task?.id, task?.info_question])
@@ -110,6 +121,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
     setAskWaiting(false)
     setAskInfo(false)
     if (s === 'en_attente' && task!.status !== 'en_attente') {
+      setWaitDraft({ waiting_on_id: null, waiting_on_company: null })
       setAskWaiting(true)
       return
     }
@@ -165,6 +177,8 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
         return `a demandé : « ${a.to_value} »`
       case 'info_from_company':
         return `a demandé des infos à ${a.to_value}`
+      case 'waiting_on_company':
+        return `attend le retour de ${a.to_value}`
       case 'waiting_on':
         return `attend le retour de ${who(a.to_value)}`
       case 'urgent':
@@ -256,18 +270,28 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
 
             {(task.status === 'en_attente' || askWaiting) && (
               <div className="rounded-lg bg-amber-50/70 p-3 dark:bg-amber-500/5">
-                <span className="label text-amber-700 dark:text-amber-400">En attente de{askWaiting && ' (choisis une personne pour valider)'}</span>
-                <PersonPicker
+                <span className="label text-amber-700 dark:text-amber-400">En attente de</span>
+                <WaitingPicker
                   autoFocus={askWaiting}
-                  value={askWaiting ? null : task.waiting_on_id}
-                  onChange={(id) => {
-                    if (!id) return
-                    setAskWaiting(false)
-                    save({ status: 'en_attente', waiting_on_id: id })
-                  }}
+                  value={waitDraft}
                   profiles={profiles}
                   suggested={suggestedWaiting}
-                  allowNone={false}
+                  tasks={tasks}
+                  onChange={(v) => {
+                    setWaitDraft(v)
+                    // une personne choisie s'enregistre tout de suite ; une entreprise à la sortie du champ
+                    if (v.waiting_on_id) {
+                      setAskWaiting(false)
+                      save({ status: 'en_attente', waiting_on_id: v.waiting_on_id, waiting_on_company: null })
+                    }
+                  }}
+                  onCompanyBlur={() => {
+                    const company = waitDraft.waiting_on_company?.trim()
+                    if (company && company !== task.waiting_on_company) {
+                      setAskWaiting(false)
+                      save({ status: 'en_attente', waiting_on_id: null, waiting_on_company: company })
+                    }
+                  }}
                 />
               </div>
             )}
@@ -276,14 +300,18 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
               <div className="rounded-lg bg-violet-50/70 p-3 dark:bg-violet-500/5">
                 <span className="label text-violet-700 dark:text-violet-400">Infos demandées à</span>
                 <InfoFromPicker
-                  personId={askInfo ? infoDraft.info_from_id : task.info_from_id}
-                  company={askInfo ? infoDraft.info_from_company : task.info_from_company}
+                  personId={infoDraft.info_from_id}
+                  company={infoDraft.info_from_company}
                   profiles={profiles}
                   suggested={suggestedAssignees}
                   tasks={tasks}
                   onChange={(v) => {
-                    if (askInfo) setInfoDraft(v)
-                    else if (v.info_from_id || v.info_from_company?.trim()) save(v)
+                    setInfoDraft(v)
+                    if (!askInfo && v.info_from_id) save(v)
+                  }}
+                  onCompanyBlur={() => {
+                    const company = infoDraft.info_from_company?.trim()
+                    if (!askInfo && company && company !== task.info_from_company) save({ info_from_id: null, info_from_company: company })
                   }}
                 />
                 <InfoQuestion

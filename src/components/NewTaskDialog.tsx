@@ -4,7 +4,7 @@ import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
 import { inlineIds, pastedFileName, uploadAttachment } from '../lib/attachments'
 import { Modal } from './ui'
-import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, WaitingPicker, type Waiting, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView, type FileItem } from './Description'
 
 interface Pending extends FileItem {
@@ -22,7 +22,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
   const status = column ? statusOf(column) : 'a_faire'
   const [category, setCategory] = useState<string | null>(null)
   const [assignee, setAssignee] = useState<string | null>(currentUserId)
-  const [waitingOn, setWaitingOn] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState<Waiting>({ waiting_on_id: null, waiting_on_company: null })
   const [info, setInfo] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
   const [due, setDue] = useState('')
   const [question, setQuestion] = useState('')
@@ -42,7 +42,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
       setColId(initialColumn)
       setCategory(null)
       setAssignee(currentUserId)
-      setWaitingOn(null)
+      setWaiting({ waiting_on_id: null, waiting_on_company: null })
       setInfo({ info_from_id: null, info_from_company: null })
       setDue('')
       setQuestion('')
@@ -56,8 +56,8 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
   }, [open, initialColumn, currentUserId])
 
   const missing =
-    status === 'en_attente' && !waitingOn
-      ? 'Choisis la personne attendue'
+    status === 'en_attente' && !waiting.waiting_on_id && !waiting.waiting_on_company?.trim()
+      ? 'Indique la personne ou l’entreprise attendue'
       : status === 'besoin_infos' && !info.info_from_id && !info.info_from_company?.trim()
         ? 'Indique à qui tu demandes l’info'
         : status === 'besoin_infos' && !question.trim() && !description.trim()
@@ -88,7 +88,8 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
       urgent,
       category_id: category,
       assignee_id: assignee,
-      waiting_on_id: status === 'en_attente' ? waitingOn : null,
+      waiting_on_id: status === 'en_attente' ? waiting.waiting_on_id : null,
+      waiting_on_company: status === 'en_attente' ? waiting.waiting_on_company?.trim() || null : null,
       info_from_id: status === 'besoin_infos' ? info.info_from_id : null,
       info_from_company: status === 'besoin_infos' ? info.info_from_company?.trim() || null : null,
       info_question: status === 'besoin_infos' ? question.trim() || null : null,
@@ -100,6 +101,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
       return
     }
     rememberCompany(info.info_from_company)
+    rememberCompany(waiting.waiting_on_company)
     const used = inlineIds(description)
     const failures: string[] = []
     for (const f of files.filter((f) => !f.inline || used.has(f.id))) {
@@ -146,7 +148,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
         {status === 'en_attente' && (
           <div className="rounded-lg bg-amber-50/70 p-3 dark:bg-amber-500/5">
             <span className="label text-amber-700 dark:text-amber-400">En attente de</span>
-            <PersonPicker value={waitingOn} onChange={setWaitingOn} profiles={profiles} suggested={suggestedWaiting} allowNone={false} />
+            <WaitingPicker value={waiting} onChange={setWaiting} profiles={profiles} suggested={suggestedWaiting} tasks={tasks} />
           </div>
         )}
         {status === 'besoin_infos' && (

@@ -186,6 +186,8 @@ export function InfoFromPicker({
   profiles,
   suggested,
   tasks,
+  onCompanyBlur,
+  autoFocus,
 }: {
   personId: string | null
   company: string | null
@@ -193,11 +195,13 @@ export function InfoFromPicker({
   profiles: Profile[]
   suggested: Profile[]
   tasks: Task[]
+  onCompanyBlur?: () => void
+  autoFocus?: boolean
 }) {
   const [mode, setMode] = useState<'person' | 'company'>(company ? 'company' : 'person')
   const companies = useMemo(() => {
     const stored = JSON.parse(localStorage.getItem(COMPANIES_KEY) ?? '[]') as string[]
-    return [...new Set([...stored, ...tasks.map((t) => t.info_from_company).filter((c): c is string => !!c)])]
+    return [...new Set([...stored, ...tasks.flatMap((t) => [t.info_from_company, t.waiting_on_company]).filter((c): c is string => !!c)])]
   }, [tasks])
   return (
     <div className="space-y-2">
@@ -214,7 +218,7 @@ export function InfoFromPicker({
         ))}
       </div>
       {mode === 'person' ? (
-        <PersonPicker value={personId} onChange={(id) => onChange({ info_from_id: id, info_from_company: null })} profiles={profiles} suggested={suggested} allowNone={false} />
+        <PersonPicker autoFocus={autoFocus} value={personId} onChange={(id) => onChange({ info_from_id: id, info_from_company: null })} profiles={profiles} suggested={suggested} allowNone={false} />
       ) : (
         <>
           <input
@@ -224,7 +228,10 @@ export function InfoFromPicker({
             maxLength={120}
             value={company ?? ''}
             onChange={(e) => onChange({ info_from_id: null, info_from_company: e.target.value })}
-            onBlur={() => rememberCompany(company)}
+            onBlur={() => {
+              rememberCompany(company)
+              onCompanyBlur?.()
+            }}
           />
           <datalist id="entreprises">
             {companies.map((c) => (
@@ -254,4 +261,12 @@ export function InfoQuestion({ value, onChange, onBlur, required, autoFocus }: {
       />
     </div>
   )
+}
+
+export type Waiting = { waiting_on_id: string | null; waiting_on_company: string | null }
+
+/** « En attente de » : une personne de l'équipe ou une entreprise. */
+export function WaitingPicker(props: Omit<Parameters<typeof InfoFromPicker>[0], 'personId' | 'company' | 'onChange'> & { value: Waiting; onChange: (v: Waiting) => void }) {
+  const { value, onChange, ...rest } = props
+  return <InfoFromPicker {...rest} personId={value.waiting_on_id} company={value.waiting_on_company} onChange={(v) => onChange({ waiting_on_id: v.info_from_id, waiting_on_company: v.info_from_company })} />
 }

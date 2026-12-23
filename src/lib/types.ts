@@ -44,6 +44,7 @@ export interface Task {
   urgent: boolean
   assignee_id: string | null
   waiting_on_id: string | null
+  waiting_on_company: string | null
   info_from_id: string | null
   info_from_company: string | null
   info_question: string | null

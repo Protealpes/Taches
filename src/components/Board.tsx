@@ -16,13 +16,13 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { SortableContext, arrayMove, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { Plus } from 'lucide-react'
+import { Building2, Plus } from 'lucide-react'
 import type { BoardColumn, Status, Task } from '../lib/types'
 import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
 import { SortableTaskCard, TaskCardView } from './TaskCard'
 import { Avatar, Modal } from './ui'
-import { InfoFromPicker, InfoQuestion, PersonPicker, rememberCompany, useSuggestedPeople } from './pickers'
+import { InfoFromPicker, InfoQuestion, WaitingPicker, type Waiting, rememberCompany, useSuggestedPeople } from './pickers'
 
 export interface Filters {
   mine: boolean
@@ -37,7 +37,7 @@ function sortColumn(status: Status, list: Task[], nameOf: (id: string | null) =>
   // Les tâches urgentes passent toujours en haut ; entre elles, l'ordre reste libre.
   if (status !== 'termine') sorted.sort((a, b) => Number(b.urgent) - Number(a.urgent))
   if (custom) return sorted
-  if (status === 'en_attente') sorted.sort((a, b) => nameOf(a.waiting_on_id).localeCompare(nameOf(b.waiting_on_id), 'fr'))
+  if (status === 'en_attente') sorted.sort((a, b) => (a.waiting_on_company ?? nameOf(a.waiting_on_id)).localeCompare(b.waiting_on_company ?? nameOf(b.waiting_on_id), 'fr'))
   if (status === 'termine' && !custom) sorted.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
   return sorted
 }
@@ -100,7 +100,7 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
   }, [hovered, panelOpen, tasks, trashTask])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [pendingWait, setPendingWait] = useState<{ id: string; position: number } | null>(null)
-  const [waitPerson, setWaitPerson] = useState<string | null>(null)
+  const [wait, setWait] = useState<Waiting>({ waiting_on_id: null, waiting_on_company: null })
   const [pendingInfo, setPendingInfo] = useState<{ id: string; position: number } | null>(null)
   const [info, setInfo] = useState<{ info_from_id: string | null; info_from_company: string | null }>({ info_from_id: null, info_from_company: null })
   const [question, setQuestion] = useState('')
@@ -233,7 +233,7 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     const position = positionBetween(list[index - 1], list[index])
 
     if (targetCol.system_status === 'en_attente' && task.status !== 'en_attente') {
-      setWaitPerson(null)
+      setWait({ waiting_on_id: null, waiting_on_company: null })
       setPendingWait({ id: task.id, position })
       return
     }
@@ -250,18 +250,25 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
   function renderColumn(col: BoardColumn) {
     const list = display.get(col.id) ?? []
     if (col.system_status !== 'en_attente') return list.map((t) => <SortableTaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} onTrash={canTrash(t) ? () => trashTask(t.id) : undefined} onHover={(h) => setHovered((cur) => (h ? t.id : cur === t.id ? null : cur))} />)
-    // Colonne « En attente » : regroupée par personne attendue
-    const groups: { id: string | null; items: Task[] }[] = []
+    // Colonne « En attente » : regroupée par personne ou entreprise attendue
+    const groups: { key: string; id: string | null; company: string | null; items: Task[] }[] = []
     for (const t of list) {
-      const g = groups.find((x) => x.id === t.waiting_on_id)
+      const key = t.waiting_on_company ? 'co:' + t.waiting_on_company.toLowerCase() : 'p:' + (t.waiting_on_id ?? '')
+      const g = groups.find((x) => x.key === key)
       if (g) g.items.push(t)
-      else groups.push({ id: t.waiting_on_id, items: [t] })
+      else groups.push({ key, id: t.waiting_on_id, company: t.waiting_on_company, items: [t] })
     }
     return groups.map((g) => (
-      <div key={g.id ?? 'none'} className="flex flex-col gap-2">
+      <div key={g.key} className="flex flex-col gap-2">
         <div className="flex items-center gap-2 px-1.5 pt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-          <Avatar profile={g.id ? profileById.get(g.id) : null} size={18} />
-          En attente de {nameOf(g.id) || '?'}
+          {g.company ? (
+            <span className="grid size-[18px] place-items-center rounded-full bg-amber-100 dark:bg-amber-500/20">
+              <Building2 size={11} />
+            </span>
+          ) : (
+            <Avatar profile={g.id ? profileById.get(g.id) : null} size={18} />
+          )}
+          En attente de {g.company ?? (nameOf(g.id) || '?')}
           <span className="text-zinc-400">{g.items.length}</span>
         </div>
         {g.items.map((t) => (
@@ -294,19 +301,21 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
         <form
           onSubmit={async (e) => {
             e.preventDefault()
-            if (!pendingWait || !waitPerson) return
-            await updateTask(pendingWait.id, { status: 'en_attente', waiting_on_id: waitPerson, position: pendingWait.position })
+            const company = wait.waiting_on_company?.trim() || null
+            if (!pendingWait || (!wait.waiting_on_id && !company)) return
+            rememberCompany(company)
+            await updateTask(pendingWait.id, { status: 'en_attente', waiting_on_id: company ? null : wait.waiting_on_id, waiting_on_company: company, position: pendingWait.position })
             setPendingWait(null)
           }}
           className="space-y-4"
         >
-          <p className="text-sm text-zinc-500">Choisis la personne dont on attend le retour pour cette tâche.</p>
-          <PersonPicker autoFocus value={waitPerson} onChange={setWaitPerson} profiles={profiles} suggested={suggestedWaiting} allowNone={false} />
+          <p className="text-sm text-zinc-500">Indique la personne ou l’entreprise dont on attend le retour.</p>
+          <WaitingPicker autoFocus value={wait} onChange={setWait} profiles={profiles} suggested={suggestedWaiting} tasks={tasks} />
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-ghost" onClick={() => setPendingWait(null)}>
               Annuler
             </button>
-            <button className="btn-primary" disabled={!waitPerson}>
+            <button className="btn-primary" disabled={!wait.waiting_on_id && !wait.waiting_on_company?.trim()}>
               Mettre en attente
             </button>
           </div>
