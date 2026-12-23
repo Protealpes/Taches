@@ -183,3 +183,14 @@ do $$ begin
   end if;
   raise notice 'ok réponse par statut avec le dernier commentaire et la description';
 end $$;
+
+-- en attente d'une entreprise : la créatrice est prévenue avec le nom de l'entreprise
+select pg_temp.act('a');
+insert into seen select id from private.email_outbox;
+update public.tasks set status = 'en_attente', waiting_on_company = 'Imprimerie Dupont' where title = 'Suivi';
+do $$ begin
+  if not exists (select 1 from private.email_outbox where id not in (select id from seen) and recipient_id = pg_temp.id('c') and kind = 'status' and payload->>'waiting_on' = 'Imprimerie Dupont') then
+    raise exception 'ÉCHEC attente entreprise : %', (select jsonb_agg(jsonb_build_object('k', kind, 'w', payload->>'waiting_on')) from private.email_outbox where id not in (select id from seen));
+  end if;
+  raise notice 'ok attente entreprise';
+end $$;
