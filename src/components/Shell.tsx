@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Avatar } from './ui'
 import { AccountDialog } from './AccountDialog'
+import { UpdateBanner } from './UpdateBanner'
 
 export function Shell({ children }: { children: ReactNode }) {
   const { profile } = useAuth()
@@ -23,6 +24,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-screen flex-col">
+      <UpdateBanner />
       <header className="flex h-14 shrink-0 items-center gap-4 border-b border-zinc-200/80 bg-white/80 px-6 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80">
         <div className="flex items-center gap-2">
           <img src="/favicon.svg" className="size-6" alt="" />
