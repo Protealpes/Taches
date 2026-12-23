@@ -32,13 +32,13 @@ export interface Filters {
   q: string
 }
 
-/** Groupe d'une tâche dans sa colonne : la personne/entreprise attendue en « En attente », sinon la personne qui a fait la demande. */
+/** Groupe d'une tâche : seule la colonne « En attente » est regroupée (par personne ou entreprise attendue). */
 function groupOf(t: Task, waiting: boolean) {
   if (waiting) return t.waiting_on_company ? 'co:' + t.waiting_on_company.toLowerCase() : 'p:' + (t.waiting_on_id ?? '')
-  return 'c:' + (t.created_by ?? '')
+  return ''
 }
 function groupLabel(t: Task, waiting: boolean, nameOf: (id: string | null) => string) {
-  return waiting ? t.waiting_on_company ?? nameOf(t.waiting_on_id) : nameOf(t.created_by)
+  return waiting ? t.waiting_on_company ?? nameOf(t.waiting_on_id) : ''
 }
 
 function sortColumn(status: Status, list: Task[], nameOf: (id: string | null) => string, custom = false) {
@@ -256,7 +256,9 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
         index = task.urgent ? Math.min(index, lo + urgentCount) : Math.max(index, lo + urgentCount)
       }
     }
-    const position = positionBetween(list[index - 1], list[index])
+    // Voisins de la même catégorie (urgente ou non) : l'ordre des positions ne se mélange pas entre les deux
+    const same = (t?: Task) => (t && (targetStatus === 'termine' || t.urgent === task.urgent) ? t : undefined)
+    const position = positionBetween(same(list[index - 1]), same(list[index]))
 
     if (targetCol.system_status === 'en_attente' && task.status !== 'en_attente') {
       setWait({ waiting_on_id: null, waiting_on_company: null })
@@ -276,8 +278,9 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
   function renderColumn(col: BoardColumn) {
     const list = display.get(col.id) ?? []
     const waiting = col.system_status === 'en_attente'
-    const card = (t: Task) => <SortableTaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} onTrash={canTrash(t) ? () => trashTask(t.id) : undefined} onHover={(h) => setHovered((cur) => (h ? t.id : cur === t.id ? null : cur))} showCreator={waiting} />
-    // Regroupement : « En attente de … » dans la colonne En attente, « Demande de … » ailleurs
+    const card = (t: Task) => <SortableTaskCard key={t.id} task={t} onOpen={() => onOpen(t.id)} onTrash={canTrash(t) ? () => trashTask(t.id) : undefined} onHover={(h) => setHovered((cur) => (h ? t.id : cur === t.id ? null : cur))} />
+    if (!waiting) return list.map(card)
+    // Colonne En attente : regroupée par « En attente de … »
     const groups: { key: string; first: Task; items: Task[] }[] = []
     for (const t of list) {
       const key = groupOf(t, waiting)
