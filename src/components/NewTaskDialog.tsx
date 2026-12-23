@@ -149,25 +149,6 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
         />
 
         <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="label mb-0">Description</span>
-            {files.some((f) => f.inline) && (
-              <button type="button" className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" onClick={() => setPreview(!preview)}>
-                {preview ? 'Modifier' : 'Aperçu avec images'}
-              </button>
-            )}
-          </div>
-          {preview ? (
-            <div className="input min-h-28 cursor-text" onClick={() => setPreview(false)}>
-              <DescriptionView text={description} urls={urls} />
-            </div>
-          ) : (
-            <DescriptionEditor id="new-task-desc" value={description} onChange={setDescription} onImages={async (list) => addFiles(list, true)} />
-          )}
-        </div>
-
-
-        <div>
           <span className="label">Colonne</span>
           <StatusPills value={column?.id} onChange={(c) => setColId(c.id)} columns={columns} />
         </div>
@@ -195,6 +176,25 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
           <span className="label">Assignée à</span>
           <PersonPicker value={assignee} onChange={setAssignee} profiles={profiles} suggested={suggestedAssignees} />
         </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="label mb-0">Description</span>
+            {files.some((f) => f.inline) && (
+              <button type="button" className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" onClick={() => setPreview(!preview)}>
+                {preview ? 'Modifier' : 'Aperçu avec images'}
+              </button>
+            )}
+          </div>
+          {preview ? (
+            <div className="input min-h-28 cursor-text" onClick={() => setPreview(false)}>
+              <DescriptionView text={description} urls={urls} />
+            </div>
+          ) : (
+            <DescriptionEditor id="new-task-desc" value={description} onChange={setDescription} onImages={async (list) => addFiles(list, true)} />
+          )}
+        </div>
+
 
         <div>
           <span className="label">Pièces jointes</span>
