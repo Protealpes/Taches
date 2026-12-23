@@ -23,9 +23,9 @@ create table public.tasks (id uuid primary key default gen_random_uuid(), title 
   created_by uuid references public.profiles(id) on delete set null default auth.uid(), due_date date, position double precision not null default 0,
   completed_at timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   category_id uuid references public.categories(id) on delete set null,
-  info_from_id uuid references public.profiles(id) on delete set null, info_from_company text, info_question text,
+  info_from_id uuid references public.profiles(id) on delete set null, info_from_company text, info_question text, waiting_on_company text,
   deleted_at timestamptz, deleted_by uuid,
-  constraint waiting_on_required check (status <> 'en_attente' or waiting_on_id is not null));
+  constraint waiting_on_required check (status <> 'en_attente' or waiting_on_id is not null or waiting_on_company is not null));
 create table public.task_comments (id uuid primary key default gen_random_uuid(), task_id uuid not null references public.tasks(id) on delete cascade,
   author_id uuid references public.profiles(id) on delete set null default auth.uid(), body text not null, created_at timestamptz not null default now());
 create table public.task_activity (id bigint generated always as identity primary key, task_id uuid not null references public.tasks(id) on delete cascade,
