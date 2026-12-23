@@ -7,9 +7,12 @@ import { BoardPage } from './pages/BoardPage'
 import { AdminPage } from './pages/AdminPage'
 import { TrashPage } from './pages/TrashPage'
 import { Shell } from './components/Shell'
+import { ResetPassword } from './pages/ResetPassword'
 
 export default function App() {
   const { session, profile, loading } = useAuth()
+
+  if (location.pathname === '/nouveau-mot-de-passe') return <ResetPassword />
 
   if (loading) return <div className="flex h-screen items-center justify-center text-sm text-zinc-400">Chargement…</div>
   if (!session) return <Login />

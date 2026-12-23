@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KeyRound, Plus, Trash2 } from 'lucide-react'
+import { KeyRound, Mail, Pencil, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../lib/data'
 import { useAuth } from '../lib/auth'
@@ -38,8 +38,22 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false)
   const [shown, setShown] = useState<{ email: string; password: string } | null>(null)
   const [newCat, setNewCat] = useState({ name: '', color: '#64748b' })
+  const [editName, setEditName] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
+  const [pwdMode, setPwdMode] = useState(false)
+  const [sendPwd, setSendPwd] = useState(true)
 
   if (me?.role !== 'admin') return <p className="p-6 text-sm text-zinc-500">Accès réservé aux administrateurs.</p>
+
+  function openUser(p: Profile) {
+    setPwdFor(p)
+    setEditName(p.full_name)
+    setNotice(null)
+    setPwdMode(false)
+    setSendPwd(true)
+    setForm((f) => ({ ...f, password: randomPassword() }))
+    setError(null)
+  }
 
   async function run(fn: () => Promise<void>) {
     setBusy(true)
@@ -87,9 +101,9 @@ export function AdminPage() {
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {profiles.map((p) => (
-                  <tr key={p.id} className={p.active ? '' : 'opacity-50'}>
+                  <tr key={p.id} className={p.active ? '' : 'bg-zinc-50/60 dark:bg-zinc-900/40'}>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
+                      <div role="button" tabIndex={0} className={`flex cursor-pointer items-center gap-3 rounded-lg hover:opacity-80 ${p.active ? '' : 'opacity-50'}`} onClick={() => openUser(p)} onKeyDown={(e) => e.key === 'Enter' && openUser(p)} title="Modifier l’utilisateur">
                         <Avatar profile={p} size={30} />
                         <div>
                           <p className="font-medium">{p.full_name}</p>
@@ -109,18 +123,11 @@ export function AdminPage() {
                       </select>
                     </td>
                     <td className="px-4 py-3">
-                      <button
-                        disabled={p.id === me.id || busy}
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${p.active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800'}`}
-                        onClick={() => run(async () => void (await adminCall({ action: 'set_active', user_id: p.id, active: !p.active })))}
-                        title={p.active ? 'Cliquer pour désactiver' : 'Cliquer pour réactiver'}
-                      >
-                        {p.active ? 'Actif' : 'Désactivé'}
-                      </button>
+                      <StatusSelect profile={p} disabled={p.id === me.id || busy} onChange={(active) => run(async () => void (await adminCall({ action: 'set_active', user_id: p.id, active })))} />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button className="btn-ghost p-1.5" title="Définir un nouveau mot de passe" onClick={() => { setPwdFor(p); setForm((f) => ({ ...f, password: randomPassword() })); setError(null) }}>
-                        <KeyRound size={15} />
+                      <button className="btn-ghost px-2 py-1.5 text-xs" onClick={() => openUser(p)}>
+                        <Pencil size={14} /> Modifier
                       </button>
                     </td>
                   </tr>
@@ -216,30 +223,104 @@ export function AdminPage() {
         </form>
       </Modal>
 
-      <Modal open={!!pwdFor} onClose={() => setPwdFor(null)} title={`Nouveau mot de passe · ${pwdFor?.full_name ?? ''}`}>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const p = pwdFor!
-            run(async () => {
-              await adminCall({ action: 'set_password', user_id: p.id, password: form.password })
-              setShown({ email: p.email, password: form.password })
-              setPwdFor(null)
-            })
-          }}
-        >
-          <input className="input font-mono" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn-ghost" onClick={() => setPwdFor(null)}>
-              Annuler
-            </button>
-            <button className="btn-primary" disabled={busy}>
-              Enregistrer
-            </button>
-          </div>
-        </form>
+      <Modal open={!!pwdFor} onClose={() => setPwdFor(null)} title="Modifier l’utilisateur">
+        {pwdFor && (() => {
+          const p = profiles.find((x) => x.id === pwdFor.id) ?? pwdFor
+          const self = p.id === me.id
+          return (
+            <div className="space-y-5">
+              <form
+                className="space-y-1"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (!editName.trim() || editName.trim() === p.full_name) return
+                  run(async () => {
+                    await adminCall({ action: 'rename', user_id: p.id, full_name: editName.trim() })
+                    setNotice('Nom enregistré.')
+                  })
+                }}
+              >
+                <span className="label">Nom affiché</span>
+                <div className="flex gap-2">
+                  <input className="input" value={editName} maxLength={80} onChange={(e) => setEditName(e.target.value)} />
+                  <button className="btn-outline shrink-0" disabled={busy || !editName.trim() || editName.trim() === p.full_name}>
+                    Enregistrer
+                  </button>
+                </div>
+                <p className="pt-1 text-xs text-zinc-500">{p.email}</p>
+              </form>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <span className="label">Rôle</span>
+                  <select className="input" value={p.role} disabled={self || busy} onChange={(e) => run(async () => void (await supabase.from('profiles').update({ role: e.target.value }).eq('id', p.id).throwOnError()))}>
+                    <option value="membre">Membre</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <span className="label">Statut</span>
+                  <StatusSelect profile={p} wide disabled={self || busy} onChange={(active) => run(async () => void (await adminCall({ action: 'set_active', user_id: p.id, active })))} />
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                <span className="label">Mot de passe</span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await adminCall({ action: 'send_reset', user_id: p.id })
+                        setNotice(`Lien de réinitialisation envoyé à ${p.email} (valable 1 heure).`)
+                      })
+                    }
+                  >
+                    <Mail size={14} /> Envoyer un lien de réinitialisation
+                  </button>
+                  <button type="button" className="btn-ghost" onClick={() => setPwdMode((v) => !v)}>
+                    <KeyRound size={14} /> Définir un mot de passe provisoire
+                  </button>
+                </div>
+                {pwdMode && (
+                  <form
+                    className="space-y-2 rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800/50"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      run(async () => {
+                        const res = await adminCall({ action: 'set_password', user_id: p.id, password: form.password, send_email: sendPwd })
+                        setPwdMode(false)
+                        if (sendPwd && !res?.email_error) setNotice(`Nouveau mot de passe envoyé par email à ${p.email}.`)
+                        else {
+                          if (res?.email_error) setNotice(`Mot de passe changé, mais l’email n’est pas parti (${res.email_error}). Transmets-le toi-même.`)
+                          setShown({ email: p.email, password: form.password })
+                        }
+                      })
+                    }}
+                  >
+                    <input className="input font-mono" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                    <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+                      <input type="checkbox" checked={sendPwd} onChange={(e) => setSendPwd(e.target.checked)} /> L’envoyer par email à la personne
+                    </label>
+                    <button className="btn-primary" disabled={busy}>
+                      Enregistrer le mot de passe
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {notice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">{notice}</p>}
+              {error && <p className="text-sm text-red-600">{error}</p>}
+              <div className="flex justify-end">
+                <button className="btn-primary" onClick={() => setPwdFor(null)}>
+                  Fermer
+                </button>
+              </div>
+            </div>
+          )
+        })()}
       </Modal>
 
       <Modal open={!!shown} onClose={() => setShown(null)} title="Identifiants à transmettre">
@@ -258,5 +339,20 @@ export function AdminPage() {
         </div>
       </Modal>
     </div>
+  )
+}
+
+function StatusSelect({ profile, disabled, onChange, wide }: { profile: Profile; disabled: boolean; onChange: (active: boolean) => void; wide?: boolean }) {
+  return (
+    <select
+      className={`input py-1 font-medium ${wide ? '' : 'w-auto'} ${profile.active ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-500'}`}
+      value={profile.active ? 'actif' : 'inactif'}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value === 'actif')}
+      title={disabled ? 'Tu ne peux pas modifier ton propre statut' : 'Activer ou désactiver le compte'}
+    >
+      <option value="actif">● Actif</option>
+      <option value="inactif">○ Désactivé</option>
+    </select>
   )
 }
