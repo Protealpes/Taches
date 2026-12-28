@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Check, Loader2, Mic, Square } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Loader2, Mic, Square, X } from 'lucide-react'
 import { sendVoice, type CreatedTask } from '../components/VoiceTask'
 import { UrgentBadge } from '../components/ui'
 import { formatDate } from '../lib/constants'
@@ -11,7 +11,6 @@ export function VoicePage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [task, setTask] = useState<CreatedTask | null>(null)
-  const [tapped, setTapped] = useState(false)
 
   async function send(value: string) {
     if (!value.trim()) return setError('Je n’ai rien entendu. Réessaie, ou écris ta demande. Le micro de ton clavier marche aussi.')
@@ -31,20 +30,18 @@ export function VoicePage() {
   })
 
   function start(initial = text) {
-    setTapped(true)
     setError(null)
     setTask(null)
     setText(initial)
     dictation.start(initial)
   }
 
-  useEffect(() => {
-    dictation.start('')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  function cancel() {
+    dictation.cancel()
+    setText('')
+  }
 
-  // Certains navigateurs exigent un appui avant d'ouvrir le micro : au lancement, on propose juste le bouton.
-  const message = (tapped ? dictation.error : null) ?? error
+  const message = dictation.error ?? error
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center p-6 text-center" role="status">
       <div className="w-full max-w-sm space-y-6">
@@ -92,6 +89,9 @@ export function VoicePage() {
               <p className="text-sm text-zinc-500">Appuie sur le bouton quand tu as fini.</p>
             </div>
             <p className="min-h-12 text-base">{text}</p>
+            <button className="btn-outline w-full py-3" onClick={cancel}>
+              <X size={16} /> Annuler
+            </button>
           </>
         ) : (
           <>
@@ -101,6 +101,7 @@ export function VoicePage() {
               </button>
             )}
             <h1 className="text-xl font-semibold tracking-tight">{speechSupported ? 'Appuie et dicte ta tâche' : 'Écris ta tâche'}</h1>
+            {speechSupported && !text && !message && <p className="text-sm text-zinc-500">L’écoute démarre quand tu appuies sur le micro.</p>}
             {message && <p className="text-sm text-red-600 dark:text-red-400">{message}</p>}
             {(!speechSupported || text || message) && (
               <div className="space-y-2">

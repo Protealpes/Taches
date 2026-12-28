@@ -37,7 +37,7 @@ Dans « Nouvelle tâche », « Dicter la tâche » transcrit la demande avec la 
 
 - Secret à définir dans Supabase : `ANTHROPIC_API_KEY`
 - Déploiement : `supabase functions deploy voice-task --no-verify-jwt` (la fonction vérifie elle-même la session ou la clé)
-- Téléphone : `/dictee` ouvre le micro directement et crée la tâche après l'analyse, sans relecture. On l'ajoute à l'écran d'accueil comme un simple raccourci
+- Téléphone : `/dictee` affiche un bouton pour démarrer l'écoute (annulable) et crée la tâche après l'analyse, sans relecture. On l'ajoute à l'écran d'accueil comme un simple raccourci
 - Installation : « Recevoir le lien » (page de connexion ou « Mon compte ») envoie un lien de connexion à usage unique (Edge Function `install-link`, à déployer avec `--no-verify-jwt`) vers `/installer`, qui montre les étapes selon le téléphone
 - iPhone : le raccourci doit s'ouvrir dans Safari (option « app web » désactivée), sinon la session n'est pas partagée et il faut se reconnecter une fois. Si la dictée ne répond pas, on écrit ou on utilise le micro du clavier
 - `voice-task` accepte aussi `{ cle, texte }` avec une clé personnelle (table `voice_keys`), pour un éventuel Raccourci Apple ; aucun écran ne crée de clé pour l'instant

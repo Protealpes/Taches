@@ -109,15 +109,16 @@ export function useDictation(onText: (text: string) => void, onDone: (text: stri
 
   const stop = useCallback(() => finish.current(), [])
 
-  useEffect(
-    () => () => {
-      const r = rec.current
-      rec.current = null
-      clearTimeout(stopTimer.current)
-      r?.abort()
-    },
-    [],
-  )
+  /** Arrête l'écoute sans appeler `onDone`. */
+  const cancel = useCallback(() => {
+    const r = rec.current
+    rec.current = null
+    clearTimeout(stopTimer.current)
+    r?.abort()
+    setListening(false)
+  }, [])
 
-  return { listening, error, start, stop }
+  useEffect(() => cancel, [cancel])
+
+  return { listening, error, start, stop, cancel }
 }
