@@ -101,7 +101,12 @@ export function VoicePage() {
               </button>
             )}
             <h1 className="text-xl font-semibold tracking-tight">{speechSupported ? 'Appuie et dicte ta tâche' : 'Écris ta tâche'}</h1>
-            {speechSupported && !text && !message && <p className="text-sm text-zinc-500">L’écoute démarre quand tu appuies sur le micro.</p>}
+            {!text && !message && (
+              <div className="space-y-1.5 text-zinc-500">
+                <p className="text-xs">Par exemple :</p>
+                <p className="text-base italic">« Demande à Teddy de corriger le menu du site sur mobile pour vendredi, c’est urgent »</p>
+              </div>
+            )}
             {message && <p className="text-sm text-red-600 dark:text-red-400">{message}</p>}
             {(!speechSupported || text || message) && (
               <div className="space-y-2">
