@@ -4,10 +4,11 @@ import { useAuth } from '../lib/auth'
 import type { Profile } from '../lib/types'
 import { Modal, Toggle } from './ui'
 
-type Prefs = Pick<Profile, 'notify_assigned' | 'notify_waiting' | 'notify_reply' | 'notify_comment' | 'notify_change' | 'notify_overdue' | 'notify_my_tasks'>
+type Prefs = Pick<Profile, 'notify_assigned' | 'notify_waiting' | 'notify_reply' | 'notify_comment' | 'notify_change' | 'notify_overdue' | 'notify_my_tasks' | 'notify_my_tasks_done'>
 
 const SITUATIONS: { key: keyof Prefs; label: string }[] = [
-  { key: 'notify_my_tasks', label: 'Une tâche que j’ai créée change de statut (en cours, en attente, terminée…)' },
+  { key: 'notify_my_tasks_done', label: 'Une tâche que j’ai créée est terminée' },
+  { key: 'notify_my_tasks', label: 'Une tâche que j’ai créée change de statut (en cours, en attente, besoin d’infos)' },
   { key: 'notify_assigned', label: 'Une tâche m’est assignée' },
   { key: 'notify_waiting', label: 'Quelqu’un attend ma réponse' },
   { key: 'notify_reply', label: 'On répond à ma demande' },
