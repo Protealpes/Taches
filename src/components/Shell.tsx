@@ -30,9 +30,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <img src="/favicon.svg" className="size-6" alt="" />
           <span className="text-sm font-semibold">Tâches</span>
           <span className="h-5 w-px bg-zinc-200 dark:bg-zinc-800" />
-          {/* Logo Protéalpes (servi par protealpes.com) : version noire en clair, blanche en sombre */}
-          <img src="https://protealpes.com/wp-content/uploads/2024/07/protealpes-noir.svg" alt="Protéalpes" className="h-5 w-auto dark:hidden" />
-          <img src="https://protealpes.com/wp-content/uploads/2025/02/428-Logo_protealpes_blanc_No_marge.svg" alt="Protéalpes" className="hidden h-5 w-auto dark:block" />
+          {/* Logo Protéalpes (servi par protealpes.com) : noir en mode clair, inversé en blanc en mode sombre */}
+          <img src="https://protealpes.com/wp-content/uploads/2024/07/protealpes-noir.svg" alt="Protéalpes" className="h-5 w-auto dark:invert" />
         </div>
         <nav className="ml-4 flex gap-1">
           <NavLink to="/" end className={link}>
