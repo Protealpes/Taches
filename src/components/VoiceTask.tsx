@@ -80,7 +80,7 @@ export function VoiceTask({ onDraft }: { onDraft: (d: TaskDraft) => void }) {
       <button type="button" onClick={start} className="btn-outline w-full justify-start px-3 py-2.5">
         <Mic size={16} className="text-accent" />
         Dicter la tâche
-        <span className="ml-auto hidden text-xs font-normal text-zinc-400 sm:inline">« Demande à Guillaume de… pour vendredi, c’est urgent »</span>
+        <span className="ml-auto hidden text-xs font-normal text-zinc-400 sm:inline">« Demande à Teddy de… pour vendredi, c’est urgent »</span>
       </button>
     )
 
@@ -113,7 +113,7 @@ export function VoiceTask({ onDraft }: { onDraft: (d: TaskDraft) => void }) {
         maxLength={4000}
         readOnly={dictation.listening || busy}
         autoFocus={!speechSupported}
-        placeholder="Ex. : Demande à Guillaume de refaire la bannière de la page whey pour vendredi, c’est urgent."
+        placeholder="Ex. : Demande à Teddy de corriger le menu du site sur mobile pour vendredi, c’est urgent."
         value={text}
         onChange={(e) => {
           setText(e.target.value)
