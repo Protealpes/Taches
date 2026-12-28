@@ -28,14 +28,18 @@ Deno.serve(async (req) => {
 
   let sent = 0
   let failed = 0
-  for (const row of (data ?? []) as (Email & { id: number; email: string })[]) {
+  for (const row of (data ?? []) as (Email & { id: number; email: string; backup_email?: string | null })[]) {
     let problem: string | null = null
     try {
       const mail = render(row)
       const res = await fetch(api, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ from: FROM, to: [{ email: row.email, name: row.full_name || row.email }], ...mail }),
+        body: JSON.stringify({ from: FROM, to: [
+          { email: row.email, name: row.full_name || row.email },
+          // adresse de secours (tâches urgentes seulement, choisi par la base)
+          ...(row.backup_email ? [{ email: row.backup_email, name: row.full_name || row.backup_email }] : []),
+        ], ...mail }),
         signal: AbortSignal.timeout(15000),
       })
       if (!res.ok) problem = `MailerSend ${res.status} : ${(await res.text()).slice(0, 300)}`

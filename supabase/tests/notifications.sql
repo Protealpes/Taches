@@ -194,3 +194,37 @@ do $$ begin
   end if;
   raise notice 'ok attente entreprise';
 end $$;
+
+-- adresse de secours : seulement pour les urgentes, seulement lisible par soi
+insert into public.notification_emails values (pg_temp.id('b'), 'b.perso@exemple.fr');
+select pg_temp.act('c');
+insert into public.tasks (id, title, urgent, assignee_id) select gen_random_uuid(), 'Secours', true, pg_temp.id('b');
+insert into public.tasks (id, title, assignee_id) select gen_random_uuid(), 'Normale', pg_temp.id('b');
+update public.profiles set notify_assigned = true where id = pg_temp.id('b');
+insert into public.tasks (id, title, assignee_id) select gen_random_uuid(), 'Normale 2', pg_temp.id('b');
+do $$
+declare s text := (select decrypted_secret from vault.decrypted_secrets); r record; urg int := 0; norm int := 0;
+begin
+  for r in select * from public.claim_emails(s, 1000) loop
+    if r.payload->>'title' = 'Secours' then
+      if r.backup_email is distinct from 'b.perso@exemple.fr' then raise exception 'ÉCHEC secours absent'; end if; urg := urg + 1;
+    elsif r.payload->>'title' like 'Normale%' then
+      if r.backup_email is not null then raise exception 'ÉCHEC secours sur une tâche normale'; end if; norm := norm + 1;
+    end if;
+  end loop;
+  if urg <> 1 or norm <> 1 then raise exception 'ÉCHEC secours : % urgentes, % normales', urg, norm; end if;
+  raise notice 'ok adresse de secours seulement pour les urgentes';
+end $$;
+set role authenticated;
+select pg_temp.act('c');
+do $$ begin
+  if exists (select 1 from public.notification_emails) then raise exception 'ÉCHEC adresse de secours visible par les autres'; end if;
+  raise notice 'ok adresse de secours privée';
+end $$;
+select pg_temp.act('b');
+do $$ begin
+  if (select count(*) from public.notification_emails) <> 1 then raise exception 'ÉCHEC adresse de secours invisible pour soi'; end if;
+  begin insert into public.notification_emails values (pg_temp.id('b'), 'pas-un-email'); raise exception 'ÉCHEC format'; exception when check_violation or unique_violation then null; end;
+  raise notice 'ok adresse de secours lisible par soi';
+end $$;
+reset role;
