@@ -13,15 +13,28 @@ export interface TaskDraft {
   due_date: string | null
 }
 
-async function analyse(text: string): Promise<TaskDraft> {
-  const { data, error } = await supabase.functions.invoke('voice-task', { body: { text } })
-  if (!error) return data as TaskDraft
+export interface CreatedTask {
+  id: string
+  title: string
+  assignee: string | null
+  urgent: boolean
+  due_date: string | null
+  unknown_person: string | null
+  analysed: boolean
+}
+
+/** Sans `create` : brouillon à relire. Avec : la tâche est créée directement. */
+export async function sendVoice(text: string): Promise<TaskDraft>
+export async function sendVoice(text: string, create: true): Promise<CreatedTask>
+export async function sendVoice(text: string, create = false) {
+  const { data, error } = await supabase.functions.invoke('voice-task', { body: { text, create } })
+  if (!error) return data
   const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
   throw new Error(body?.error ?? 'L’analyse de la demande a échoué, réessaie.')
 }
 
 /** Dicter (ou écrire) une demande en langage courant pour pré-remplir la tâche. */
-export function VoiceTask({ onDraft, autoStart = false }: { onDraft: (d: TaskDraft) => void; autoStart?: boolean }) {
+export function VoiceTask({ onDraft }: { onDraft: (d: TaskDraft) => void }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,7 +53,7 @@ export function VoiceTask({ onDraft, autoStart = false }: { onDraft: (d: TaskDra
     setBusy(true)
     setError(null)
     try {
-      const draft = await analyse(value.trim())
+      const draft = await sendVoice(value.trim())
       if (!mounted.current) return
       onDraft(draft)
       setDone(draft)
@@ -62,12 +75,6 @@ export function VoiceTask({ onDraft, autoStart = false }: { onDraft: (d: TaskDra
     if (speechSupported) dictation.start(text)
   }
 
-  // Raccourci « Tâche vocale » du téléphone : on écoute dès l'ouverture.
-  useEffect(() => {
-    if (autoStart) start()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   if (!open)
     return (
       <button type="button" onClick={start} className="btn-outline w-full justify-start px-3 py-2.5">
@@ -87,7 +94,7 @@ export function VoiceTask({ onDraft, autoStart = false }: { onDraft: (d: TaskDra
           </>
         ) : busy ? (
           <>
-            <Loader2 size={13} className="animate-spin" /> Préparation de la tâche…
+            <Loader2 size={13} className="animate-spin" /> J’analyse ce que tu as dit et je le transforme en tâche…
           </>
         ) : done ? (
           <>

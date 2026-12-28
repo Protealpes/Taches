@@ -37,8 +37,9 @@ Dans « Nouvelle tâche », « Dicter la tâche » transcrit la demande avec la 
 
 - Secret à définir dans Supabase : `ANTHROPIC_API_KEY`
 - Déploiement : `supabase functions deploy voice-task --no-verify-jwt` (la fonction vérifie elle-même la session ou la clé)
-- iPhone : un Raccourci envoie `{ cle, texte }` à la fonction, qui crée la tâche directement et répond par une phrase. La clé personnelle se crée dans « Mon compte » (seule son empreinte est stockée) et ne permet que de créer des tâches.
-- Android : une fois l'outil installé depuis Chrome, le raccourci « Tâche vocale » ouvre `/?vocal=1`, micro lancé
+- Installation : « Recevoir le lien » (page de connexion ou « Mon compte ») envoie un lien de connexion à usage unique (Edge Function `install-link`, à déployer avec `--no-verify-jwt`) vers `/installer`, qui guide selon le téléphone. `SHORTCUT_URL` (`src/lib/constants.ts`) : lien iCloud du Raccourci modèle, sans clé
+- iPhone : un Raccourci envoie `{ cle, texte }` à la fonction, qui crée la tâche directement et répond par une phrase. La clé personnelle se crée sur `/installer` ou dans « Mon compte » (seule son empreinte est stockée) et ne permet que de créer des tâches.
+- Android : l'icône installée depuis `/installer` ouvre `/?vocal=1`, micro lancé : la tâche est créée directement après l’analyse
 - Envoyé à l'IA : le texte dicté, les noms de l'équipe et des catégories (ni emails ni autres tâches)
 
 ## Raccourcis

@@ -1,5 +1,6 @@
-// Transforme une demande dictée (déjà transcrite) en tâche. Deux usages :
-// - depuis l'outil (utilisateur connecté) : renvoie un brouillon, à relire dans « Nouvelle tâche » ;
+// Transforme une demande dictée (déjà transcrite) en tâche. Usages :
+// - depuis l'outil (utilisateur connecté) : renvoie un brouillon, à relire dans « Nouvelle tâche »,
+//   ou crée la tâche directement avec `create: true` (bouton installé sur le téléphone) ;
 // - depuis un téléphone (Raccourci iPhone, clé personnelle) : crée la tâche et renvoie une phrase de confirmation.
 // À déployer avec --no-verify-jwt : la fonction vérifie elle-même la session ou la clé.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -137,7 +138,7 @@ async function analyse(text: string, me: string, people: Named[], categories: Na
 }
 
 /** Crée la tâche sans relecture. Si l'analyse échoue, la demande est enregistrée telle quelle pour ne rien perdre. */
-async function createFromPhone(admin: SupabaseClient, text: string, me: string) {
+async function createTask(admin: SupabaseClient, text: string, me: string) {
   const { people, categories } = await loadTeam(admin)
   let draft: Draft
   let analysed = true
@@ -151,7 +152,7 @@ async function createFromPhone(admin: SupabaseClient, text: string, me: string) 
   const assignee = draft.assignee_id ?? defaultAssignee(people, me)
   if (draft.unknown_person) draft.description = [draft.description, `Personne demandée à l’oral, non identifiée : ${draft.unknown_person}`].filter(Boolean).join('\n\n')
 
-  const { error } = await admin.rpc('create_voice_task', {
+  const { data: id, error } = await admin.rpc('create_voice_task', {
     p_user: me,
     p_title: draft.title,
     p_description: draft.description,
@@ -165,13 +166,18 @@ async function createFromPhone(admin: SupabaseClient, text: string, me: string) 
     throw new Failure('La tâche n’a pas pu être créée, réessaie.', 500)
   }
 
-  const name = people.find((p) => p.id === assignee)?.name
-  const due = draft.due_date && new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${draft.due_date}T00:00:00Z`))
+  const { title, urgent, due_date, unknown_person } = draft
+  return { id: id as string, title, urgent, due_date, unknown_person, analysed, assignee: people.find((p) => p.id === assignee)?.name ?? null }
+}
+
+/** Phrase affichée en notification par le Raccourci iPhone. */
+function confirmation(t: Awaited<ReturnType<typeof createTask>>) {
+  const due = t.due_date && new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${t.due_date}T00:00:00Z`))
   return [
-    `${draft.urgent ? 'Tâche urgente' : 'Tâche'} créée pour ${name} : ${draft.title}.`,
+    `✅ ${t.urgent ? 'Tâche urgente' : 'Tâche'} ajoutée pour ${t.assignee} : ${t.title}.`,
     due && `Échéance ${due}.`,
-    draft.unknown_person && `Je n’ai pas identifié ${draft.unknown_person} dans l’équipe.`,
-    !analysed && 'L’analyse n’a pas marché : la demande est enregistrée telle quelle, à compléter dans l’outil.',
+    t.unknown_person && `Je n’ai pas identifié ${t.unknown_person} dans l’équipe.`,
+    !t.analysed && 'L’analyse n’a pas marché : la demande est enregistrée telle quelle, à compléter dans l’outil.',
   ]
     .filter(Boolean)
     .join(' ')
@@ -210,10 +216,10 @@ Deno.serve(async (req) => {
     if (!text) return fail(phone ? 'Je n’ai rien entendu, aucune tâche créée.' : 'Rien à analyser : la demande est vide', 400)
     if (text.length > MAX_TEXT) return fail(`Demande trop longue (${MAX_TEXT} caractères maximum)`, 400)
 
-    if (phone) return plain(await createFromPhone(admin, text, me))
+    if (phone) return plain(confirmation(await createTask(admin, text, me)))
     const { people, categories } = await loadTeam(admin)
     if (!people.some((p) => p.id === me)) return fail('Compte désactivé', 403)
-    return json(await analyse(text, me, people, categories))
+    return json(body.create === true ? await createTask(admin, text, me) : await analyse(text, me, people, categories))
   } catch (e) {
     if (e instanceof Failure) return fail(e.message, e.status)
     console.error('Erreur inattendue', (e as Error).message)

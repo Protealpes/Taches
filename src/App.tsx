@@ -7,12 +7,15 @@ import { BoardPage } from './pages/BoardPage'
 import { AdminPage } from './pages/AdminPage'
 import { TrashPage } from './pages/TrashPage'
 import { Shell } from './components/Shell'
+import { VoicePage } from './pages/VoicePage'
+import { InstallPage } from './pages/InstallPage'
 import { ResetPassword } from './pages/ResetPassword'
 
 export default function App() {
   const { session, profile, loading } = useAuth()
 
   if (location.pathname === '/nouveau-mot-de-passe') return <ResetPassword />
+  if (location.pathname === '/installer') return <InstallPage />
 
   if (loading) return <div className="flex h-screen items-center justify-center text-sm text-zinc-400">Chargement…</div>
   if (!session) return <Login />
@@ -26,6 +29,9 @@ export default function App() {
         </button>
       </div>
     )
+
+  // Bouton « Nouvelle tâche » du téléphone
+  if (new URLSearchParams(location.search).has('vocal')) return <VoicePage />
 
   return (
     <BrowserRouter>

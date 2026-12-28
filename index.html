@@ -11,6 +11,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Tâches · Protéalpes</title>
     <script>
+      // Page d'installation du bouton « Nouvelle tâche » : l'icône installée ouvre directement la dictée.
+      if (location.pathname === '/installer') document.querySelector('link[rel=manifest]').href = '/manifest-vocal.webmanifest'
+      window.addEventListener('beforeinstallprompt', (e) => {
+        if (location.pathname !== '/installer') return
+        e.preventDefault()
+        window.installPrompt = e
+        window.dispatchEvent(new Event('installprompt-ready'))
+      })
       if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
     </script>
   </head>
