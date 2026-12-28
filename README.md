@@ -31,6 +31,14 @@ Les triggers remplissent `private.email_outbox`, puis l'Edge Function `send-emai
 - Déploiement : `supabase functions deploy send-emails --no-verify-jwt` (la fonction vérifie son propre secret)
 - Tests : `supabase/tests/run.sh` (PostgreSQL 16 local)
 
+## Création par la voix
+
+Dans « Nouvelle tâche », « Dicter la tâche » transcrit la demande avec la dictée du navigateur (Chrome, Safari ; ailleurs, on écrit la demande). L'Edge Function `voice-task` en tire ensuite un brouillon avec Claude (`claude-haiku-5-5`) : titre, description, personne, catégorie, échéance, et urgent uniquement si c'est dit explicitement. Sans personne désignée, la tâche va à Teddy (`DEFAULT_ASSIGNEE_ID` dans la fonction) ; elle arrive toujours dans « À faire ». Rien n'est créé avant validation.
+
+- Secret à définir dans Supabase : `ANTHROPIC_API_KEY`
+- Déploiement : `supabase functions deploy voice-task`
+- Envoyé à l'IA : le texte dicté, les noms de l'équipe et des catégories (ni emails ni autres tâches)
+
 ## Raccourcis
 
 - `C` : nouvelle tâche
