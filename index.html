@@ -3,12 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Tâches · Protéalpes</title>
     <script>
+      // Raccourci « Nouvelle tâche » : icône et nom propres, il ouvre directement la dictée.
+      if (location.pathname === '/installer' || location.pathname === '/dictee') {
+        const manifest = document.querySelector('link[rel=manifest]')
+        document.title = 'Nouvelle tâche'
+        document.querySelector('link[rel=apple-touch-icon]').href = '/icon-micro-192.png'
+        // Sur iPhone, sans manifeste, le raccourci peut s'ouvrir dans Safari, où la personne est déjà connectée.
+        if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) manifest.remove()
+        else manifest.href = '/manifest-vocal.webmanifest'
+      }
+      window.addEventListener('beforeinstallprompt', (e) => {
+        if (document.title !== 'Nouvelle tâche') return
+        e.preventDefault()
+        window.installPrompt = e
+        window.dispatchEvent(new Event('installprompt-ready'))
+      })
       if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
     </script>
   </head>

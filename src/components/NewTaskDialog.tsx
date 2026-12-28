@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Flame } from 'lucide-react'
 import { columnPatch, statusOf } from '../lib/constants'
 import { useData } from '../lib/data'
@@ -6,6 +6,7 @@ import { inlineIds, pastedFileName, uploadAttachment } from '../lib/attachments'
 import { AutoTextarea, Modal } from './ui'
 import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, WaitingPicker, type Waiting, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
 import { AttachmentList, DescriptionEditor, DescriptionView, type FileItem } from './Description'
+import { VoiceTask, type TaskDraft } from './VoiceTask'
 
 interface Pending extends FileItem {
   file: File
@@ -49,11 +50,26 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
       setFiles([])
       setPreview(false)
       setError(null)
+      lastDraft.current = null
     } else {
       files.forEach((f) => f.url && URL.revokeObjectURL(f.url))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialColumn, currentUserId])
+
+  /** Dernier résultat de la dictée : remplacé si on dicte à nouveau, sans écraser ce qui a été saisi à la main. */
+  const lastDraft = useRef<TaskDraft | null>(null)
+  function applyDraft(d: TaskDraft) {
+    const last = lastDraft.current
+    lastDraft.current = d
+    if (!last) setColId(columns.find((c) => c.system_status === 'a_faire')?.id ?? null)
+    setTitle(d.title)
+    setUrgent((current) => d.urgent || (current && !last?.urgent))
+    setAssignee(d.assignee_id)
+    setCategory((current) => d.category_id ?? current)
+    setDue((current) => d.due_date ?? current)
+    setDescription((current) => (!current.trim() || current === last?.description ? d.description : [current, d.description].filter(Boolean).join('\n\n')))
+  }
 
   const missing =
     status === 'en_attente' && !waiting.waiting_on_id && !waiting.waiting_on_company?.trim()
@@ -122,6 +138,8 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
   return (
     <Modal open={open} onClose={onClose} title="Nouvelle tâche" width="max-w-2xl">
       <form onSubmit={submit} className="space-y-5">
+        <VoiceTask onDraft={applyDraft} />
+
         <button
           type="button"
           onClick={() => setUrgent(!urgent)}

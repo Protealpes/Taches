@@ -5,7 +5,7 @@ exception when duplicate_object then null; end $$;
 create schema extensions; create extension pgcrypto schema extensions;
 create schema auth; create schema private; create schema vault; create schema net; create schema cron;
 grant usage on schema auth, private to authenticated;
-create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+create function auth.uid() returns uuid language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), nullif(current_setting('test.uid', true), ''))::uuid $$;
 create table vault.decrypted_secrets (name text, decrypted_secret text);
 create function vault.create_secret(s text, n text) returns void language sql as $$ insert into vault.decrypted_secrets values (n, s) $$;
 create table net.calls (url text, headers jsonb);
