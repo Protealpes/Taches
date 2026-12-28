@@ -146,7 +146,7 @@ export function SortableTaskCard({
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
-      className="group/card relative"
+      className="group/card relative pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
     >
@@ -163,7 +163,7 @@ export function SortableTaskCard({
         <button
           type="button"
           title="Mettre à la corbeille (touche Suppr)"
-          className="absolute top-1.5 right-1.5 rounded-md bg-white/90 p-1 text-zinc-400 opacity-0 shadow-sm ring-1 ring-zinc-200 transition group-hover/card:opacity-100 hover:text-red-600 dark:bg-zinc-900/90 dark:ring-zinc-700"
+          className="absolute top-1.5 right-1.5 rounded-md bg-white/90 p-1 text-zinc-400 opacity-0 pointer-coarse:hidden shadow-sm ring-1 ring-zinc-200 transition group-hover/card:opacity-100 hover:text-red-600 dark:bg-zinc-900/90 dark:ring-zinc-700"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();

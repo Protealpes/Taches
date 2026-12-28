@@ -83,8 +83,8 @@ export function TrashPage({ mode = 'trash' }: { mode?: 'trash' | 'archive' }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-6 py-8">
-        <div className="mb-6 flex items-end justify-between gap-4">
+      <div className="mx-auto max-w-3xl px-4 py-6 md:px-6 md:py-8">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-lg font-semibold tracking-tight">{trash ? 'Corbeille' : 'Archives'}</h1>
             <p className="text-sm text-zinc-500">
@@ -110,7 +110,7 @@ export function TrashPage({ mode = 'trash' }: { mode?: 'trash' | 'archive' }) {
           <div className="rounded-xl border border-dashed border-zinc-200 py-16 text-center text-sm text-zinc-400 dark:border-zinc-800">{trash ? 'La corbeille est vide.' : 'Aucune tâche archivée.'}</div>
         ) : (
           <>
-            <div className="mb-2 flex h-9 items-center gap-3 px-4 text-sm">
+            <div className="mb-2 flex min-h-9 items-center gap-3 px-3 sm:px-4 text-sm">
               <label className="flex cursor-pointer items-center gap-2 text-zinc-500">
                 <input type="checkbox" className="size-4" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(manageable.map((t) => t.id)))} />
                 Tout sélectionner
@@ -123,7 +123,7 @@ export function TrashPage({ mode = 'trash' }: { mode?: 'trash' | 'archive' }) {
             </div>
             <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
               {items.map((t) => (
-                <li key={t.id} className={`flex items-center gap-4 px-4 py-3 ${selected.has(t.id) ? 'bg-red-50/50 dark:bg-red-500/5' : ''}`}>
+                <li key={t.id} className={`flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4 ${selected.has(t.id) ? 'bg-red-50/50 dark:bg-red-500/5' : ''}`}>
                   <input type="checkbox" className="size-4 shrink-0" disabled={!canManage(t)} checked={selected.has(t.id)} onChange={() => toggle(t.id)} aria-label={`Sélectionner ${t.title}`} />
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -131,7 +131,7 @@ export function TrashPage({ mode = 'trash' }: { mode?: 'trash' | 'archive' }) {
                       <CategoryBadge category={t.category_id ? categoryById.get(t.category_id) : null} />
                       {trash && <span className="text-[11px] text-zinc-400">{statusLabel(t.status)}</span>}
                     </div>
-                    <p className="truncate text-sm font-medium">{t.title}</p>
+                    <p className="line-clamp-2 text-sm font-medium break-words sm:line-clamp-1">{t.title}</p>
                     <p className="text-xs text-zinc-400">
                       {trash
                         ? `Supprimée ${t.deleted_by ? `par ${profileById.get(t.deleted_by)?.full_name ?? '—'} ` : ''}le ${formatDateTime(t.deleted_at!)}`
@@ -139,8 +139,8 @@ export function TrashPage({ mode = 'trash' }: { mode?: 'trash' | 'archive' }) {
                     </p>
                   </div>
                   {trash && canManage(t) && (
-                    <button className="btn-outline py-1.5 text-xs" onClick={async () => (await restoreTask(t.id)) && setItems((l) => l.filter((x) => x.id !== t.id))}>
-                      <RotateCcw size={13} /> Restaurer
+                    <button className="btn-outline shrink-0 py-1.5 text-xs" aria-label={`Restaurer ${t.title}`} onClick={async () => (await restoreTask(t.id)) && setItems((l) => l.filter((x) => x.id !== t.id))}>
+                      <RotateCcw size={13} /> <span className="max-sm:hidden">Restaurer</span>
                     </button>
                   )}
                 </li>

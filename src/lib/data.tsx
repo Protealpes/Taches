@@ -194,8 +194,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     >
       {children}
       {undo && (
-        <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm text-white shadow-lg dark:bg-white dark:text-zinc-900">
-          <span className="max-w-72 truncate">« {undo.title} » mise à la corbeille</span>
+        <div className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm text-white shadow-lg dark:bg-white dark:text-zinc-900">
+          <span className="max-w-72 min-w-0 truncate">« {undo.title} » mise à la corbeille</span>
           <button className="font-semibold underline-offset-2 hover:underline" onClick={() => restoreTask(undo.id)}>
             Annuler
           </button>
@@ -207,7 +207,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         </div>
       )}
       {error && (
-        <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-red-600 px-4 py-2 text-sm text-white shadow-lg" onClick={() => setError(null)}>
+        <div className="fixed bottom-4 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg bg-red-600 px-4 py-2 text-sm text-white shadow-lg" onClick={() => setError(null)}>
           {error}
         </div>
       )}

@@ -70,9 +70,9 @@ export function AdminPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-4xl space-y-10 px-6 py-8">
+      <div className="mx-auto max-w-4xl space-y-10 px-4 py-6 md:px-6 md:py-8">
         <section>
-          <div className="mb-4 flex items-end justify-between">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="text-lg font-semibold tracking-tight">Utilisateurs</h1>
               <p className="text-sm text-zinc-500">Ajoute les membres de l’équipe et choisis leur rôle.</p>
@@ -90,8 +90,8 @@ export function AdminPage() {
           </div>
           {error && !creating && !pwdFor && <p className="mb-3 text-sm text-red-600">{error}</p>}
           <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-            <table className="w-full text-sm">
-              <thead className="border-b border-zinc-100 text-left text-xs text-zinc-500 dark:border-zinc-800">
+            <table className="w-full text-sm max-sm:block">
+              <thead className="max-sm:hidden border-b border-zinc-100 text-left text-xs text-zinc-500 dark:border-zinc-800">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Nom</th>
                   <th className="px-4 py-2.5 font-medium">Rôle</th>
@@ -99,19 +99,19 @@ export function AdminPage() {
                   <th className="px-4 py-2.5" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              <tbody className="max-sm:block divide-y divide-zinc-100 dark:divide-zinc-800">
                 {profiles.map((p) => (
-                  <tr key={p.id} className={p.active ? '' : 'bg-zinc-50/60 dark:bg-zinc-900/40'}>
-                    <td className="px-4 py-3">
+                  <tr key={p.id} className={`max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-2 max-sm:p-3 ${p.active ? '' : 'bg-zinc-50/60 dark:bg-zinc-900/40'}`}>
+                    <td className="px-4 py-3 max-sm:w-full max-sm:p-0">
                       <div role="button" tabIndex={0} className={`flex cursor-pointer items-center gap-3 rounded-lg hover:opacity-80 ${p.active ? '' : 'opacity-50'}`} onClick={() => openUser(p)} onKeyDown={(e) => e.key === 'Enter' && openUser(p)} title="Modifier l’utilisateur">
                         <Avatar profile={p} size={30} />
-                        <div>
-                          <p className="font-medium">{p.full_name}</p>
-                          <p className="text-xs text-zinc-500">{p.email}</p>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{p.full_name}</p>
+                          <p className="truncate text-xs text-zinc-500">{p.email}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 max-sm:p-0">
                       <select
                         className="input w-auto py-1"
                         value={p.role}
@@ -122,12 +122,12 @@ export function AdminPage() {
                         <option value="admin">Admin</option>
                       </select>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 max-sm:p-0">
                       <StatusSelect profile={p} disabled={p.id === me.id || busy} onChange={(active) => run(async () => void (await adminCall({ action: 'set_active', user_id: p.id, active })))} />
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right max-sm:ml-auto max-sm:p-0">
                       <button className="btn-ghost px-2 py-1.5 text-xs" onClick={() => openUser(p)}>
-                        <Pencil size={14} /> Modifier
+                        <Pencil size={14} /> <span className="max-lg:sr-only">Modifier</span>
                       </button>
                     </td>
                   </tr>
@@ -158,7 +158,7 @@ export function AdminPage() {
             ))}
           </div>
           <form
-            className="mt-4 flex items-center gap-2"
+            className="mt-4 flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault()
               if (!newCat.name.trim()) return
@@ -169,7 +169,7 @@ export function AdminPage() {
             }}
           >
             <input type="color" className="h-9 w-10 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900" value={newCat.color} onChange={(e) => setNewCat({ ...newCat, color: e.target.value })} />
-            <input className="input w-56" placeholder="Nouvelle catégorie" value={newCat.name} onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} maxLength={40} />
+            <input className="input min-w-0 flex-1 sm:w-56 sm:flex-none" placeholder="Nouvelle catégorie" value={newCat.name} onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} maxLength={40} />
             <button className="btn-outline" disabled={!newCat.name.trim() || busy}>
               Ajouter
             </button>
@@ -197,7 +197,7 @@ export function AdminPage() {
             <span className="label">Email</span>
             <input className="input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <span className="label">Rôle</span>
               <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>

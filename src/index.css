@@ -26,6 +26,15 @@ body { @apply bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100; }
 @utility label { @apply mb-1.5 block text-xs font-medium text-zinc-500 dark:text-zinc-400; }
 @utility kbd { @apply rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400; }
 
+/* iPhone : sous 16 px, Safari zoome sur la page dès qu'on touche un champ. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="color"]), textarea:not(.text-lg), select { font-size: 16px !important; }
+}
+
+@keyframes slidein {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
 @keyframes fadein {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }

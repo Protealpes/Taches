@@ -5,6 +5,7 @@ import { useData } from '../lib/data'
 import { inlineIds, pastedFileName, uploadAttachment } from '../lib/attachments'
 import { AutoTextarea, Modal } from './ui'
 import { CategoryChips, InfoFromPicker, InfoQuestion, PersonPicker, WaitingPicker, type Waiting, StatusPills, rememberCompany, useSuggestedPeople } from './pickers'
+import { isPhone } from '../lib/device'
 import { AttachmentList, DescriptionEditor, DescriptionView, type FileItem } from './Description'
 import { VoiceTask, type TaskDraft } from './VoiceTask'
 
@@ -157,7 +158,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
         </button>
 
         <AutoTextarea
-          autoFocus
+          autoFocus={!isPhone}
           className="input text-base leading-snug font-medium"
           placeholder="Titre de la tâche"
           value={title}
