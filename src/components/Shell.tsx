@@ -35,6 +35,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavLink to="/" end className={link}>
             Tableau
           </NavLink>
+          <NavLink to="/archives" className={link}>
+            Archives
+          </NavLink>
           <NavLink to="/corbeille" className={link}>
             Corbeille
           </NavLink>

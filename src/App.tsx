@@ -34,7 +34,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<BoardPage />} />
             <Route path="/admin" element={<AdminPage />} />
-            <Route path="/corbeille" element={<TrashPage />} />
+            <Route path="/corbeille" element={<TrashPage key="trash" mode="trash" />} />
+            <Route path="/archives" element={<TrashPage key="archive" mode="archive" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Shell>

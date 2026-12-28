@@ -37,9 +37,10 @@ export function TaskCardView({
       onClick={onOpen}
       className={`group cursor-pointer rounded-lg border p-3 text-left transition ${done ? "bg-zinc-50 dark:bg-zinc-900/60" : "bg-white dark:bg-zinc-900"} ${
         task.urgent && !done
-          ? "border-red-200 dark:border-red-500/30"
-          : "border-zinc-200/80 dark:border-zinc-800"
-      } ${dragging ? "rotate-1 shadow-xl shadow-zinc-950/10" : "shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-zinc-300 hover:shadow-sm dark:hover:border-zinc-700"}`}
+          ? // tâche urgente : contour rouge bien visible
+            "border-red-500 ring-1 ring-red-500 dark:border-red-500 dark:ring-red-500"
+          : "border-zinc-200/80 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
+      } ${dragging ? "rotate-1 shadow-xl shadow-zinc-950/10" : "shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-sm"}`}
     >
       {(task.created_by !== me?.id || (task.urgent && !done) || category) && (
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">

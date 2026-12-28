@@ -1,0 +1,2 @@
+-- Appliquée le 2026-12-28 via MCP Supabase : public.purge_tasks(uuid[]) = suppression définitive MANUELLE
+-- (archives ou corbeille), admin ou créateur, sans email (app.purging_trash). Aucune purge automatique.
