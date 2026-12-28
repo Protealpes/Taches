@@ -13,7 +13,7 @@ interface Pending extends FileItem {
   inline: boolean
 }
 
-export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: { open: boolean; onClose: () => void; initialColumn: string | null; currentUserId: string }) {
+export function NewTaskDialog({ open, onClose, initialColumn, currentUserId, dictate = false }: { dictate?: boolean; open: boolean; onClose: () => void; initialColumn: string | null; currentUserId: string }) {
   const { profiles, categories, tasks, createTask, columns, columnOf } = useData()
   const [urgent, setUrgent] = useState(false)
   const [title, setTitle] = useState('')
@@ -138,7 +138,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
   return (
     <Modal open={open} onClose={onClose} title="Nouvelle tâche" width="max-w-2xl">
       <form onSubmit={submit} className="space-y-5">
-        <VoiceTask onDraft={applyDraft} />
+        <VoiceTask onDraft={applyDraft} autoStart={dictate} />
 
         <button
           type="button"
@@ -157,7 +157,7 @@ export function NewTaskDialog({ open, onClose, initialColumn, currentUserId }: {
         </button>
 
         <AutoTextarea
-          autoFocus
+          autoFocus={!dictate}
           className="input text-base leading-snug font-medium"
           placeholder="Titre de la tâche"
           value={title}

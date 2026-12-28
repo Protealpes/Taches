@@ -15,6 +15,8 @@ export function BoardPage() {
   const [params, setParams] = useSearchParams()
   const openId = params.get('tache')
   const setOpenId = useCallback((id: string | null) => setParams(id ? { tache: id } : {}, { replace: true }), [setParams])
+  // ?vocal=1 : raccourci « Tâche vocale » du téléphone, ouvre la création avec le micro lancé
+  const vocal = params.has('vocal')
   const [newStatus, setNewStatus] = useState<string | false>(false)
   const search = useRef<HTMLInputElement>(null)
 
@@ -123,7 +125,16 @@ export function BoardPage() {
           <Board filters={filters} onOpen={setOpenId} onAdd={setNewStatus} currentUserId={profile.id} isAdmin={profile.role === 'admin'} panelOpen={!!openId || newStatus !== false} />
         )}
       </div>
-      <NewTaskDialog open={newStatus !== false} onClose={() => setNewStatus(false)} initialColumn={newStatus || null} currentUserId={profile.id} />
+      <NewTaskDialog
+        dictate={vocal}
+        open={newStatus !== false || vocal}
+        onClose={() => {
+          setNewStatus(false)
+          if (vocal) setOpenId(null)
+        }}
+        initialColumn={newStatus || null}
+        currentUserId={profile.id}
+      />
       {openId && <TaskPanel taskId={openId} onClose={closePanel} />}
     </div>
   )

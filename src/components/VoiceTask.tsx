@@ -21,7 +21,7 @@ async function analyse(text: string): Promise<TaskDraft> {
 }
 
 /** Dicter (ou écrire) une demande en langage courant pour pré-remplir la tâche. */
-export function VoiceTask({ onDraft }: { onDraft: (d: TaskDraft) => void }) {
+export function VoiceTask({ onDraft, autoStart = false }: { onDraft: (d: TaskDraft) => void; autoStart?: boolean }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -61,6 +61,12 @@ export function VoiceTask({ onDraft }: { onDraft: (d: TaskDraft) => void }) {
     setDone(null)
     if (speechSupported) dictation.start(text)
   }
+
+  // Raccourci « Tâche vocale » du téléphone : on écoute dès l'ouverture.
+  useEffect(() => {
+    if (autoStart) start()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   if (!open)
     return (

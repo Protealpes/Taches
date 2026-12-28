@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Profile } from '../lib/types'
 import { Modal, Toggle } from './ui'
+import { VoiceKey } from './VoiceKey'
 
 type Prefs = Pick<Profile, 'notify_assigned' | 'notify_waiting' | 'notify_reply' | 'notify_comment' | 'notify_overdue' | 'notify_my_tasks' | 'notify_my_tasks_done'>
 
@@ -108,6 +109,7 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
               ))}
           </div>
         </div>
+        <VoiceKey />
         {msg && <p className="text-sm text-red-600">{msg}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onClose}>
