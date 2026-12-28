@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Smartphone } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Profile } from '../lib/types'
 import { Modal, Toggle } from './ui'
 import { InstallLinkButton } from './InstallLink'
-import { VoiceKey } from './VoiceKey'
+import { isPhone } from '../lib/device'
 
 type Prefs = Pick<Profile, 'notify_assigned' | 'notify_waiting' | 'notify_reply' | 'notify_comment' | 'notify_overdue' | 'notify_my_tasks' | 'notify_my_tasks_done'>
 
@@ -113,15 +114,15 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
         <div className="space-y-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
           <div>
             <p className="mb-1 text-sm font-medium">Tâche vocale depuis le téléphone</p>
-            <p className="text-xs text-zinc-500">Un bouton sur ton écran d’accueil : tu appuies, tu parles, la tâche est créée à ton nom.</p>
+            <p className="text-xs text-zinc-500">Un raccourci sur ton écran d’accueil : tu appuies, tu parles, la tâche est créée.</p>
           </div>
-          <InstallLinkButton email={profile?.email ?? ''} />
-          <details className="text-xs text-zinc-500">
-            <summary className="cursor-pointer">Clé du raccourci iPhone</summary>
-            <div className="pt-3">
-              <VoiceKey />
-            </div>
-          </details>
+          {isPhone ? (
+            <a className="btn-outline" href="/installer">
+              <Smartphone size={14} /> Ajouter le raccourci
+            </a>
+          ) : (
+            <InstallLinkButton email={profile?.email ?? ''} />
+          )}
         </div>
         {msg && <p className="text-sm text-red-600">{msg}</p>}
         <div className="flex justify-end gap-2">

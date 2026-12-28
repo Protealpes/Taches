@@ -19,9 +19,6 @@ export const statusLabel = (s: string) => STATUSES.find((x) => x.id === s)?.labe
 
 export const ARCHIVE_AFTER_DAYS = 14
 
-/** Lien iCloud du Raccourci « Nouvelle tâche » (modèle sans clé). Vide : la page d'installation affiche les étapes pour le créer. */
-export const SHORTCUT_URL: string = ''
-
 export function initials(name: string) {
   return name
     .split(/\s+/)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isAndroid, isIPhone } from './device'
 
 // L'API de dictée du navigateur n'est pas décrite dans les types TypeScript standards.
 interface RecognitionEvent {
@@ -63,7 +64,7 @@ export function useDictation(onText: (text: string) => void, onDone: (text: stri
 
     r.lang = 'fr-FR'
     // Sur Android, l'écoute continue répète les phrases : on enchaîne des écoutes courtes.
-    r.continuous = !/Android/i.test(navigator.userAgent)
+    r.continuous = !isAndroid
     r.interimResults = true
     r.onresult = (e) => {
       if (rec.current !== r) return
@@ -78,7 +79,9 @@ export function useDictation(onText: (text: string) => void, onDone: (text: stri
     r.onend = () => {
       if (rec.current !== r) return
       if (stopping || failed) return end()
-      // Le navigateur coupe après un silence : on reprend tant que la personne n'a pas terminé.
+      // Sur iPhone, une écoute relancée peut rester muette (WebKit 321436) : le texte déjà dicté reste affiché.
+      if (isIPhone) return end()
+      // Ailleurs, le navigateur coupe après un silence : on reprend tant que la personne n'a pas terminé.
       settled = join(settled, session)
       session = ''
       try {

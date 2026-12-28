@@ -45,7 +45,7 @@ export function Login() {
         </form>
         <div className="mt-8 border-t border-zinc-200 pt-5 dark:border-zinc-800">
           <p className="mb-1 text-sm font-medium">Créer des tâches à la voix</p>
-          <p className="mb-3 text-xs text-zinc-500">Saisis ton email ci-dessus : tu recevras un lien pour installer le bouton sur ton téléphone.</p>
+          <p className="mb-3 text-xs text-zinc-500">Saisis ton email ci-dessus : tu recevras un lien pour ajouter le raccourci à ton téléphone.</p>
           <InstallLinkButton email={email} />
         </div>
       </div>

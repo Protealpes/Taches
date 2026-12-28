@@ -11,10 +11,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Tâches · Protéalpes</title>
     <script>
-      // Page d'installation du bouton « Nouvelle tâche » : l'icône installée ouvre directement la dictée.
-      if (location.pathname === '/installer') document.querySelector('link[rel=manifest]').href = '/manifest-vocal.webmanifest'
+      // Raccourci « Nouvelle tâche » : icône et nom propres, il ouvre directement la dictée.
+      if (location.pathname === '/installer' || location.pathname === '/dictee') {
+        const manifest = document.querySelector('link[rel=manifest]')
+        document.title = 'Nouvelle tâche'
+        document.querySelector('link[rel=apple-touch-icon]').href = '/icon-micro-192.png'
+        // Sur iPhone, sans manifeste, le raccourci peut s'ouvrir dans Safari, où la personne est déjà connectée.
+        if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) manifest.remove()
+        else manifest.href = '/manifest-vocal.webmanifest'
+      }
       window.addEventListener('beforeinstallprompt', (e) => {
-        if (location.pathname !== '/installer') return
+        if (document.title !== 'Nouvelle tâche') return
         e.preventDefault()
         window.installPrompt = e
         window.dispatchEvent(new Event('installprompt-ready'))

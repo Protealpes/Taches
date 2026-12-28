@@ -5,15 +5,16 @@ import { UrgentBadge } from '../components/ui'
 import { formatDate } from '../lib/constants'
 import { speechSupported, useDictation } from '../lib/speech'
 
-/** Écran du bouton « Nouvelle tâche » du téléphone : on parle, la tâche est analysée puis créée directement. */
+/** Page /dictee, ouverte par le raccourci « Nouvelle tâche » du téléphone : on parle, la tâche est analysée puis créée directement. */
 export function VoicePage() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [task, setTask] = useState<CreatedTask | null>(null)
+  const [tapped, setTapped] = useState(false)
 
   async function send(value: string) {
-    if (!value.trim()) return setError('Je n’ai rien entendu. Réessaie en parlant près du micro.')
+    if (!value.trim()) return setError('Je n’ai rien entendu. Réessaie, ou écris ta demande. Le micro de ton clavier marche aussi.')
     setBusy(true)
     setError(null)
     try {
@@ -30,6 +31,7 @@ export function VoicePage() {
   })
 
   function start(initial = text) {
+    setTapped(true)
     setError(null)
     setTask(null)
     setText(initial)
@@ -41,7 +43,8 @@ export function VoicePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const message = dictation.error ?? error
+  // Certains navigateurs exigent un appui avant d'ouvrir le micro : au lancement, on propose juste le bouton.
+  const message = (tapped ? dictation.error : null) ?? error
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center p-6 text-center" role="status">
       <div className="w-full max-w-sm space-y-6">

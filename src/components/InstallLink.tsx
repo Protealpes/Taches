@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Smartphone } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
-/** Envoie par email le lien qui connecte et installe le bouton vocal sur le téléphone. */
+/** Envoie par email le lien qui connecte et guide l'ajout du raccourci vocal sur le téléphone. */
 export function InstallLinkButton({ email }: { email: string }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
   const [error, setError] = useState<string | null>(null)

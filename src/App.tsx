@@ -11,11 +11,14 @@ import { VoicePage } from './pages/VoicePage'
 import { InstallPage } from './pages/InstallPage'
 import { ResetPassword } from './pages/ResetPassword'
 
+// Page d'arrivée, lue une seule fois : l'installation change l'adresse sans quitter la page.
+const entry = location.pathname
+
 export default function App() {
   const { session, profile, loading } = useAuth()
 
-  if (location.pathname === '/nouveau-mot-de-passe') return <ResetPassword />
-  if (location.pathname === '/installer') return <InstallPage />
+  if (entry === '/nouveau-mot-de-passe') return <ResetPassword />
+  if (entry === '/installer') return <InstallPage />
 
   if (loading) return <div className="flex h-screen items-center justify-center text-sm text-zinc-400">Chargement…</div>
   if (!session) return <Login />
@@ -30,8 +33,8 @@ export default function App() {
       </div>
     )
 
-  // Bouton « Nouvelle tâche » du téléphone
-  if (new URLSearchParams(location.search).has('vocal')) return <VoicePage />
+  // Raccourci « Nouvelle tâche » du téléphone
+  if (entry === '/dictee') return <VoicePage />
 
   return (
     <BrowserRouter>
