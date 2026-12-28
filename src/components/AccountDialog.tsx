@@ -24,6 +24,8 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
   const [password, setPassword] = useState('')
   const [prefs, setPrefs] = useState<Prefs | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [backup, setBackup] = useState('')
+  const [savedBackup, setSavedBackup] = useState('')
 
   useEffect(() => {
     if (open && profile) {
@@ -31,6 +33,17 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
       setPassword('')
       setPrefs(pickPrefs(profile))
       setMsg(null)
+      setBackup('')
+      setSavedBackup('')
+      supabase
+        .from('notification_emails')
+        .select('urgent_email')
+        .eq('user_id', profile.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          setBackup(data?.urgent_email ?? '')
+          setSavedBackup(data?.urgent_email ?? '')
+        })
     }
   }, [open, profile])
 
@@ -43,6 +56,14 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
     if (prefs) for (const { key } of SITUATIONS) if (prefs[key] !== profile[key]) patch[key] = prefs[key]
     if (Object.keys(patch).length) {
       const { error } = await supabase.from('profiles').update(patch).eq('id', profile.id)
+      if (error) return setMsg(error.message)
+    }
+    const nextBackup = backup.trim()
+    if (nextBackup !== savedBackup) {
+      if (nextBackup && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nextBackup)) return setMsg('L’adresse de secours n’est pas valide.')
+      const { error } = nextBackup
+        ? await supabase.from('notification_emails').upsert({ user_id: profile.id, urgent_email: nextBackup, updated_at: new Date().toISOString() })
+        : await supabase.from('notification_emails').delete().eq('user_id', profile.id)
       if (error) return setMsg(error.message)
     }
     if (password) {
@@ -70,6 +91,17 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
           <p className="mb-3 text-xs text-zinc-500">Choisis les situations pour lesquelles tu veux un email, sur les tâches qui te concernent.</p>
           <div className="space-y-2.5">
             <Toggle checked disabled onChange={() => {}} label={<span>Tâches urgentes <span className="text-xs text-zinc-500">(toujours envoyé)</span></span>} />
+            <div className="pb-1 pl-[46px]">
+              <span className="label">Adresse de secours pour les urgences</span>
+              <input
+                type="email"
+                className="input"
+                placeholder="Facultatif, par ex. ton adresse perso"
+                value={backup}
+                onChange={(e) => setBackup(e.target.value)}
+              />
+              <p className="mt-1 text-xs text-zinc-500">Les emails des tâches urgentes y sont aussi envoyés. Elle n’est visible que par toi.</p>
+            </div>
             {prefs &&
               SITUATIONS.map(({ key, label }) => (
                 <Toggle key={key} tone="accent" checked={prefs[key]} onChange={(v) => setPrefs({ ...prefs, [key]: v })} label={label} />
