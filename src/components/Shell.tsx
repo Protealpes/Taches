@@ -57,7 +57,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Avatar profile={profile} size={24} />
             <span className="hidden sm:inline">{profile?.full_name}</span>
           </button>
-          <button className="btn-ghost p-2" title="Se déconnecter" onClick={() => supabase.auth.signOut()}>
+          <button className="btn-ghost p-2" title="Se déconnecter" onClick={() => supabase.auth.signOut({ scope: 'local' })}>
             <LogOut size={16} />
           </button>
         </div>

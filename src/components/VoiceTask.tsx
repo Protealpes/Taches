@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Loader2, Mic, Sparkles, Square } from 'lucide-react'
+import { CheckCircle2, Loader2, Mic, Sparkles, Square, X } from 'lucide-react'
 import { speechSupported, useDictation } from '../lib/speech'
 import { supabase } from '../lib/supabase'
 
@@ -75,12 +75,26 @@ export function VoiceTask({ onDraft }: { onDraft: (d: TaskDraft) => void }) {
     if (speechSupported) dictation.start(text)
   }
 
+  function cancel() {
+    dictation.cancel()
+    setText('')
+    setOpen(false)
+  }
+
   if (!open)
     return (
-      <button type="button" onClick={start} className="btn-outline w-full justify-start px-3 py-2.5">
-        <Mic size={16} className="text-accent" />
-        Dicter la tâche
-        <span className="ml-auto hidden text-xs font-normal text-zinc-400 sm:inline">« Demande à Teddy de… pour vendredi, c’est urgent »</span>
+      <button
+        type="button"
+        onClick={start}
+        className="flex w-full items-center gap-3 rounded-lg border border-accent/30 bg-accent/5 px-3 py-3 text-left transition hover:border-accent/60 hover:bg-accent/10"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-white">
+          <Mic size={18} />
+        </span>
+        <span>
+          <span className="block text-sm font-semibold">Dicter la tâche</span>
+          <span className="block text-xs text-zinc-500 dark:text-zinc-400">Tu parles, les champs se remplissent. Ex. : « Demande à Teddy de corriger le menu du site pour vendredi, c’est urgent »</span>
+        </span>
       </button>
     )
 
@@ -124,9 +138,14 @@ export function VoiceTask({ onDraft }: { onDraft: (d: TaskDraft) => void }) {
       {message && <p className="text-xs text-red-600 dark:text-red-400">{message}</p>}
       <div className="flex flex-wrap gap-2">
         {dictation.listening ? (
-          <button type="button" className="btn-primary" onClick={dictation.stop}>
-            <Square size={13} fill="currentColor" /> Terminer
-          </button>
+          <>
+            <button type="button" className="btn-primary" onClick={dictation.stop}>
+              <Square size={13} fill="currentColor" /> Terminer
+            </button>
+            <button type="button" className="btn-outline" onClick={cancel}>
+              <X size={14} /> Annuler
+            </button>
+          </>
         ) : (
           <>
             {!done && (

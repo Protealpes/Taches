@@ -27,7 +27,7 @@ export default function App() {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 text-sm text-zinc-500">
         <p>Ce compte est désactivé. Contacte un administrateur.</p>
-        <button className="btn-outline" onClick={() => supabase.auth.signOut()}>
+        <button className="btn-outline" onClick={() => supabase.auth.signOut({ scope: 'local' })}>
           Se déconnecter
         </button>
       </div>
