@@ -15,7 +15,7 @@ function NameInput({ col, onSave }: { col: BoardColumn; onSave: (name: string) =
   useEffect(() => setV(col.name), [col.name])
   return (
     <input
-      className="input h-8 min-w-0 flex-1 py-1 font-medium"
+      className="input h-8 min-w-24 flex-1 py-1 font-medium"
       value={v}
       maxLength={40}
       onChange={(e) => setV(e.target.value)}
@@ -74,7 +74,7 @@ export function ColumnsAdmin({ run, busy }: { run: (fn: () => Promise<void>) => 
         {columns.map((c, i) => {
           const count = tasks.filter((t) => columnOf(t)?.id === c.id).length
           return (
-            <div key={c.id} className="flex items-center gap-2 px-3 py-2">
+            <div key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap">
               <div className="flex">
                 <button className="btn-ghost p-1" disabled={i === 0 || busy} onClick={() => move(i, -1)} title="Déplacer à gauche">
                   <ArrowLeft size={14} />
@@ -93,12 +93,12 @@ export function ColumnsAdmin({ run, busy }: { run: (fn: () => Promise<void>) => 
               <NameInput col={c} onSave={(name) => update(c.id, { name })} />
               <span className="w-16 shrink-0 text-right text-xs text-zinc-400 tabular-nums">{count} tâche{count > 1 ? 's' : ''}</span>
               {c.system_status ? (
-                <span className="flex w-[196px] shrink-0 items-center gap-1.5 text-xs text-zinc-400">
-                  <Lock size={12} /> Colonne de base
+                <span className="flex shrink-0 sm:w-[196px] items-center gap-1.5 text-xs text-zinc-400">
+                  <Lock size={12} /> <span className="max-sm:sr-only">Colonne de base</span>
                 </span>
               ) : (
                 <>
-                  <select className="input h-8 w-40 shrink-0 py-1 text-xs" value={c.base_status} onChange={(e) => update(c.id, { base_status: e.target.value as Status })} title="Comportement">
+                  <select className="input h-8 min-w-0 flex-1 py-1 sm:w-40 sm:flex-none text-xs" value={c.base_status} onChange={(e) => update(c.id, { base_status: e.target.value as Status })} title="Comportement">
                     {BASES.map((b) => (
                       <option key={b.id} value={b.id}>
                         Comme « {b.label} »
@@ -116,8 +116,8 @@ export function ColumnsAdmin({ run, busy }: { run: (fn: () => Promise<void>) => 
       </div>
       <form className="mt-4 flex flex-wrap items-center gap-2" onSubmit={add}>
         <input type="color" className="h-9 w-10 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
-        <input className="input w-56" placeholder="Nouvelle colonne (ex. Relecture)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={40} />
-        <select className="input w-44" value={form.base} onChange={(e) => setForm({ ...form, base: e.target.value as Status })}>
+        <input className="input min-w-0 flex-1 sm:w-56 sm:flex-none" placeholder="Nouvelle colonne (ex. Relecture)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={40} />
+        <select className="input w-full sm:w-44" value={form.base} onChange={(e) => setForm({ ...form, base: e.target.value as Status })}>
           {BASES.map((b) => (
             <option key={b.id} value={b.id}>
               Comme « {b.label} »

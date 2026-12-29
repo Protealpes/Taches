@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   KeyboardSensor,
   closestCenter,
   closestCorners,
@@ -70,8 +71,8 @@ function Column({ status, children, count, onAdd, target, dragging }: { status: 
   const { setNodeRef, isOver } = useDroppable({ id: `col:${status.id}`, data: { status: status.id } })
   const active = target || isOver
   return (
-    <section className="flex w-[290px] shrink-0 flex-col">
-      <header className="mb-2.5 flex items-center gap-2 px-1">
+    <section data-column={status.id} aria-label={status.name} className="flex w-[calc(100vw-2rem)] shrink-0 snap-center flex-col max-md:min-h-0 md:w-[290px]">
+      <header className="mb-2.5 hidden md:flex items-center gap-2 px-1">
         <span className="size-2 rounded-full" style={{ background: status.color }} />
         <h2 className="text-[13px] font-semibold">{status.name}</h2>
         <span className="text-xs text-zinc-400 tabular-nums">{count}</span>
@@ -81,7 +82,7 @@ function Column({ status, children, count, onAdd, target, dragging }: { status: 
       </header>
       <div
         ref={setNodeRef}
-        className={`flex min-h-32 flex-1 flex-col gap-2 rounded-xl border-2 p-1.5 transition ${
+        className={`flex min-h-32 flex-1 flex-col gap-2 rounded-xl border-2 p-1.5 transition max-md:overflow-y-auto max-md:overscroll-y-contain ${
           active
             ? 'border-dashed border-zinc-400 bg-zinc-200/70 dark:border-zinc-500 dark:bg-zinc-800/70'
             : dragging
@@ -126,7 +127,8 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
   const suggestedWaiting = useSuggestedPeople(tasks, profiles, currentUserId, 'waiting_on_id')
   const suggestedPeople = useSuggestedPeople(tasks, profiles, currentUserId, 'assignee_id')
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
+  // Au doigt, glisser fait défiler ; un appui long prend la carte.
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const nameOf = (id: string | null) => (id ? profileById.get(id)?.full_name ?? '' : '')
 
   const visible = useMemo(() => {
@@ -163,6 +165,30 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
     for (const c of boardColumns) map.set(c.id, (order[c.id] ?? []).map((id) => byId.get(id)!).filter(Boolean))
     return map
   }, [order, columns, byId, boardColumns])
+
+  // Téléphone : une colonne à la fois, avec des onglets qui suivent le défilement.
+  const scroller = useRef<HTMLDivElement>(null)
+  const tabs = useRef<HTMLElement>(null)
+  const [shownColumn, setShownColumn] = useState<string | null>(null)
+  const currentColumn = boardColumns.some((c) => c.id === shownColumn) ? shownColumn : boardColumns[0]?.id
+
+  function trackColumn() {
+    const el = scroller.current
+    if (!el) return
+    const middle = el.getBoundingClientRect().left + el.clientWidth / 2
+    const hit = [...el.querySelectorAll<HTMLElement>('[data-column]')].find((c) => c.getBoundingClientRect().right >= middle)
+    if (hit) setShownColumn(hit.dataset.column!)
+  }
+
+  function showColumn(id: string) {
+    scroller.current?.querySelector(`[data-column="${id}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  }
+
+  useEffect(() => {
+    const bar = tabs.current
+    const tab = bar?.querySelector<HTMLElement>(`[data-tab="${currentColumn}"]`)
+    if (bar && tab) bar.scrollTo({ left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' })
+  }, [currentColumn])
 
   const orderRef = useRef(order)
   orderRef.current = order
@@ -313,22 +339,46 @@ export function Board({ filters, onOpen, onAdd, currentUserId, isAdmin, panelOpe
 
   return (
     <>
-      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
-        <div className="flex h-full gap-4 overflow-x-auto px-6 pb-6">
-          {boardColumns.map((s) => {
-            const list = display.get(s.id) ?? []
-            return (
-              <Column key={s.id} status={s} count={list.length} onAdd={() => onAdd(s.id)} dragging={!!activeId} target={!!activeId && !!order && containerOf(activeId, order) === s.id}>
-                <SortableContext items={list.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-                  {renderColumn(s)}
-                </SortableContext>
-                {list.length === 0 && <p className="px-2 py-6 text-center text-xs text-zinc-400">Aucune tâche</p>}
-              </Column>
-            )
-          })}
-        </div>
-        <DragOverlay>{activeTask ? <TaskCardView task={activeTask} dragging /> : null}</DragOverlay>
-      </DndContext>
+      <div className="flex h-full flex-col">
+        <nav ref={tabs} data-hscroll aria-label="Colonnes" className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none] md:hidden">
+          {boardColumns.map((c) => (
+            <button
+              key={c.id}
+              data-tab={c.id}
+              aria-current={c.id === currentColumn}
+              onClick={() => showColumn(c.id)}
+              className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition ${
+                c.id === currentColumn ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'
+              }`}
+            >
+              <span className="size-2 rounded-full" style={{ background: c.color }} />
+              {c.name}
+              <span className="tabular-nums opacity-60">{display.get(c.id)?.length ?? 0}</span>
+            </button>
+          ))}
+        </nav>
+        <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
+          <div
+            ref={scroller}
+            data-hscroll
+            onScroll={trackColumn}
+            className={`flex min-h-0 flex-1 gap-3 overflow-x-auto px-4 pb-4 md:gap-4 md:px-6 md:pb-6 ${activeId ? '' : 'max-md:snap-x max-md:snap-mandatory'}`}
+          >
+            {boardColumns.map((s) => {
+              const list = display.get(s.id) ?? []
+              return (
+                <Column key={s.id} status={s} count={list.length} onAdd={() => onAdd(s.id)} dragging={!!activeId} target={!!activeId && !!order && containerOf(activeId, order) === s.id}>
+                  <SortableContext items={list.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+                    {renderColumn(s)}
+                  </SortableContext>
+                  {list.length === 0 && <p className="px-2 py-6 text-center text-xs text-zinc-400">Aucune tâche</p>}
+                </Column>
+              )
+            })}
+          </div>
+          <DragOverlay>{activeTask ? <TaskCardView task={activeTask} dragging /> : null}</DragOverlay>
+        </DndContext>
+      </div>
 
       <Modal open={!!pendingWait} onClose={() => setPendingWait(null)} title="En attente de qui ?">
         <form

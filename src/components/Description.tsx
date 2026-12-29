@@ -185,7 +185,7 @@ export function AttachmentList({ items, onAdd, onRemove, canRemove }: { items: F
                 <p className="text-[11px] text-zinc-400">{formatSize(f.size)}</p>
               </div>
               {(!canRemove || canRemove(f.id)) && (
-                <button type="button" className="btn-ghost p-1 opacity-0 group-hover:opacity-100 hover:text-red-600" title="Retirer" onClick={() => onRemove(f.id)}>
+                <button type="button" className="btn-ghost p-1 opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 hover:text-red-600" title="Retirer" onClick={() => onRemove(f.id)}>
                   <X size={14} />
                 </button>
               )}

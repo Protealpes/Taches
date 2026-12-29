@@ -44,19 +44,19 @@ export function Modal({ open, onClose, title, children, width = 'max-w-md' }: { 
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-zinc-950/30 p-4 pt-[8vh] pb-10 backdrop-blur-[2px]" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-zinc-950/30 p-3 pb-10 sm:p-4 sm:pt-[8vh] sm:pb-10 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
         role="dialog"
         className={`w-full ${width} rounded-xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-950/10 dark:border-zinc-800 dark:bg-zinc-900`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+        <div className="flex items-center justify-between border-b border-zinc-100 px-4 sm:px-5 py-3.5 dark:border-zinc-800">
           <h2 className="text-sm font-semibold">{title}</h2>
-          <button className="btn-ghost -mr-2 p-1.5" onClick={onClose} aria-label="Fermer">
+          <button className="btn-ghost -mr-2 p-1.5 pointer-coarse:size-10" onClick={onClose} aria-label="Fermer">
             <X size={16} />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-4 sm:p-5">{children}</div>
       </div>
     </div>
   )

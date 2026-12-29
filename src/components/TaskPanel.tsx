@@ -202,14 +202,14 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
         className="flex h-full w-full max-w-xl flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+        <div className="flex items-center gap-2 border-b border-zinc-100 px-4 sm:px-5 py-3 dark:border-zinc-800">
           {done ? (
             <button className="btn-outline py-1.5" onClick={() => save({ status: 'a_faire' })}>
               <RotateCcw size={14} /> Rouvrir
             </button>
           ) : (
             <button className="btn-outline py-1.5" onClick={() => save({ status: 'termine' })}>
-              <CheckCircle2 size={14} className="text-emerald-600" /> Marquer comme terminée
+              <CheckCircle2 size={14} className="text-emerald-600" /> <span><span className="max-sm:hidden">Marquer comme terminée</span><span className="sm:hidden">Terminer</span></span>
             </button>
           )}
           {task.urgent && !done && <UrgentBadge />}
@@ -217,7 +217,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
             {canDelete && (
               <button
                 id="trash-task"
-                className="btn-ghost p-1.5 hover:text-red-600"
+                className="btn-ghost p-1.5 pointer-coarse:size-10 hover:text-red-600"
                 title="Mettre à la corbeille (touche Suppr)"
                 onClick={async () => {
                   if (await trashTask(task.id)) onClose()
@@ -226,14 +226,14 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
                 <Trash2 size={16} />
               </button>
             )}
-            <button className="btn-ghost p-1.5" onClick={onClose} aria-label="Fermer">
+            <button className="btn-ghost p-1.5 pointer-coarse:size-10" onClick={onClose} aria-label="Fermer">
               <X size={16} />
             </button>
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="space-y-5 px-6 py-5">
+          <div className="space-y-5 px-4 py-5 sm:px-6">
             <AutoTextarea
               className="bg-transparent text-lg leading-snug font-semibold outline-none"
               value={title}
@@ -389,7 +389,7 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
 
           </div>
 
-          <div className="border-t border-zinc-100 px-6 py-5 dark:border-zinc-800">
+          <div className="border-t border-zinc-100 px-4 py-5 sm:px-6 dark:border-zinc-800">
             <h3 className="mb-4 text-xs font-semibold tracking-wide text-zinc-500 uppercase">Activité</h3>
             <ol className="space-y-3">
               {timeline.map((e) =>
@@ -401,13 +401,13 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
                         <span className="font-medium">{e.c.author_id ? profileById.get(e.c.author_id)?.full_name : '—'}</span>
                         <span className="text-zinc-400">{formatDateTime(e.c.created_at)}</span>
                       </div>
-                      <p className="text-sm whitespace-pre-wrap">{e.c.body}</p>
+                      <p className="text-sm break-words whitespace-pre-wrap">{e.c.body}</p>
                     </div>
                   </li>
                 ) : (
                   <li key={`a${e.a.id}`} className="flex items-center gap-3 pl-1.5 text-xs text-zinc-500">
                     <span className="size-1.5 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-600" />
-                    <span>
+                    <span className="min-w-0 break-words">
                       <span className="font-medium text-zinc-700 dark:text-zinc-300">{e.a.actor_id ? profileById.get(e.a.actor_id)?.full_name : 'Système'}</span> {describe(e.a)}
                       <span className="ml-1.5 text-zinc-400">{formatDateTime(e.a.created_at)}</span>
                     </span>
